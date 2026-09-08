@@ -107,3 +107,23 @@ test_that("PLINK normalization builds a temporary VCF", {
   expect_true(file.exists(converted$vcf))
   expect_match(readLines(converted$vcf, n = 1L), "VCFv4.3")
 })
+
+test_that("read_plink routes PLINK 2 input through the validated VCF reader", {
+  fake <- make_fake_plink2()
+  files <- make_plink_files(c(".pgen", ".pvar", ".psam"))
+  sentinel <- structure(list(source = "normalized PLINK"), class = "test_import")
+  testthat::local_mocked_bindings(
+    read_vcf = function(data, ...) {
+      expect_true(file.exists(data))
+      sentinel
+    },
+    .package = "genometranslator"
+  )
+
+  result <- read_plink(
+    data = files$paths[[1]],
+    plink.path = fake,
+    verbose = FALSE
+  )
+  expect_identical(result, sentinel)
+})

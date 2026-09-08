@@ -1,4 +1,6 @@
 testthat::test_that("read_strata prepares sample metadata", {
+  output <- tempfile("strata_dictionary_")
+  dir.create(output)
   metadata <- data.frame(
     INDIVIDUALS = c("sample_1", "sample 2"),
     POP_ID = c("South East", "South East"),
@@ -6,11 +8,14 @@ testthat::test_that("read_strata prepares sample metadata", {
     stringsAsFactors = FALSE
   )
 
-  result <- genometranslator::read_strata(metadata)
+  result <- genometranslator::read_strata(metadata, path.folder = output)
 
   testthat::expect_named(
     result,
-    c("strata", "pop.levels", "pop.labels", "pop.select", "blacklist.id")
+    c(
+      "strata", "pop.levels", "pop.labels", "pop.select", "blacklist.id",
+      "identifier.dictionary", "identifier.dictionary.file"
+    )
   )
   testthat::expect_equal(
     as.character(result$strata$INDIVIDUALS),
@@ -21,6 +26,18 @@ testthat::test_that("read_strata prepares sample metadata", {
   testthat::expect_true(is.factor(result$strata$STRATA))
   testthat::expect_false("POP_ID" %in% names(result$strata))
   testthat::expect_false("pop.id" %in% names(formals(genometranslator::read_strata)))
+  testthat::expect_equal(
+    result$identifier.dictionary$ENTITY,
+    c("SAMPLE", "SAMPLE", "POPULATION")
+  )
+  testthat::expect_true(file.exists(result$identifier.dictionary.file))
+  written <- readr::read_tsv(
+    result$identifier.dictionary.file,
+    show_col_types = FALSE
+  )
+  testthat::expect_named(written, c(
+    "ENTITY", "SOURCE_FORMAT", "ORIGINAL_ID", "STANDARDIZED_ID", "REASON"
+  ))
 })
 
 testthat::test_that("read_strata validates its metadata contract", {

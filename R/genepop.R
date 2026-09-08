@@ -15,7 +15,10 @@
 #' each allele is padded to three digits in the returned GT string. Numeric
 #' allele labels are not nucleotide identities or inferred repeat lengths.
 #' Blank/duplicate cleaned individual names receive generated identifiers and
-#' an id_conversion attribute. The original title is retained as genepop_title.
+#' an id_conversion attribute. Every changed sample or locus identifier is also
+#' recorded in a common identifier_dictionary attribute and in
+#' \code{genometranslator_dictionary_synonyms_YYYYMMDD@@HHMM.tsv}. The original
+#' title is retained as genepop_title.
 #' Population blocks are numbered in file order unless strata is supplied.
 #' Locus names are trimmed; embedded spaces are removed, and collisions rejected.
 #'
@@ -26,7 +29,9 @@
 #' inconsistent coding are errors. Continuations cannot cross a Pop separator.
 #' Genepop does not retain read depth, likelihoods, phase or genomic coordinates;
 #' prefer GDS or VCF when these are needed.
-#' @return A long or wide tibble, optionally also saved as TSV.
+#' @return A long or wide tibble, optionally also saved as TSV. The
+#' identifier_dictionary and identifier_dictionary_file attributes provide a
+#' reversible audit of changed sample and marker identifiers.
 #' @references Raymond M. and Rousset F. (1995). GENEPOP (version 1.2):
 #' population genetics software for exact tests and ecumenicism.
 #' Journal of Heredity 86:248-249.
@@ -62,8 +67,10 @@ read_genepop <- function(data, strata = NULL, tidy = TRUE, filename = NULL,
   separators <- which(tolower(lines) == "pop")
   if (!length(separators)) stop("No Genepop population separator was found.")
   if (separators[1] == 1L) stop("No locus names precede the first Pop.")
-  markers <- trimws(unlist(strsplit(lines[seq_len(separators[1] - 1L)], ",",
-    fixed = TRUE)))
+  markers.original <- trimws(unlist(strsplit(
+    lines[seq_len(separators[1] - 1L)], ",", fixed = TRUE
+  )))
+  markers <- markers.original
   markers <- gsub("[[:space:]]", "", markers)
   if (!length(markers) || any(!nzchar(markers)) || anyDuplicated(markers) ||
       any(markers %in% c("INDIVIDUALS", "STRATA")))
@@ -103,6 +110,28 @@ read_genepop <- function(data, strata = NULL, tidy = TRUE, filename = NULL,
     conversion <- tibble::tibble(INDIVIDUALS = cleaned, BAD_ID = ids)
     warning("Blank or duplicate sample IDs replaced; see id_conversion.", call. = FALSE)
   }
+  identifier.dictionary <- dplyr::bind_rows(
+    .identifier_synonyms(
+      original = ids,
+      standardized = cleaned,
+      entity = "sample",
+      source.format = "GENEPOP",
+      reason = "reserved separators, whitespace, blanks, or duplicates standardized"
+    ),
+    .identifier_synonyms(
+      original = markers.original,
+      standardized = markers,
+      entity = "marker",
+      source.format = "GENEPOP",
+      reason = "embedded whitespace removed"
+    )
+  )
+  dictionary.path <- .write_identifier_synonyms(
+    dictionary = identifier.dictionary,
+    path.folder = if (is.null(filename)) getwd() else dirname(filename),
+    file.date = start$file.date,
+    verbose = verbose
+  )
   pop <- as.character(groups)
   if (!is.null(strata)) {
     meta <- genometranslator::read_strata(strata = strata, verbose = FALSE)$strata
@@ -120,6 +149,8 @@ read_genepop <- function(data, strata = NULL, tidy = TRUE, filename = NULL,
   }
   attr(out, "genepop_title") <- title
   if (!is.null(conversion)) attr(out, "id_conversion") <- conversion
+  attr(out, "identifier_dictionary") <- identifier.dictionary
+  attr(out, "identifier_dictionary_file") <- dictionary.path
   if (!is.null(filename)) readr::write_tsv(out, filename)
   if (verbose) .export_message(length(ids), " individuals; ", length(markers),
     " loci; ", length(unique(pop)), " populations.")

@@ -130,6 +130,8 @@
 #' \item The strata file associated with this tidy dataset
 #' \item The allele dictionary is a tibble with columns:
 #' \code{MARKERS, CHROM, LOCUS, POS, REF, ALT}.
+#' \item Changed sample, population, and marker identifiers are recorded in
+#' \code{genometranslator_dictionary_synonyms_YYYYMMDD@@HHMM.tsv}.
 #' }
 
 #' @details
@@ -324,17 +326,20 @@ read_dart <- function(
   # Read Strata file -----------------------------------------------------------
   # if (verbose) cat(paste0(stringi::stri_pad_both(str = paste0(" Strata "), width = 80L, pad = "-"), "\n"))
   if (verbose) message(stringi::stri_pad_both(str = " Strata ", width = 80L, pad = "-"), "\n")
-  strata <- genometranslator::read_strata(
+  strata.info <- genometranslator::read_strata(
     strata = strata,
     pop.levels = pop.levels,
     pop.labels = NULL,
     pop.select = NULL,
     blacklist.id = NULL,
     keep.two = FALSE,
+    path.folder = path.folder,
+    write.dictionary = FALSE,
     verbose = FALSE
   )
-  pop.levels <- strata$pop.levels
-  strata <- strata$strata
+  identifier.dictionary <- strata.info$identifier.dictionary
+  pop.levels <- strata.info$pop.levels
+  strata <- strata.info$strata
   if (verbose) {
     message("Number of strata: ", dplyr::n_distinct(strata$STRATA))
     message("Number of individuals: ", dplyr::n_distinct(strata$INDIVIDUALS))
@@ -364,6 +369,24 @@ read_dart <- function(
   )
   variant.id <- markers.meta$variant.id
   markers.meta <- markers.meta$metadata
+  marker.dictionary <- .identifier_synonyms(
+    original = markers.meta$LOCUS,
+    standardized = markers.meta$MARKERS,
+    entity = "marker",
+    source.format = "DArT",
+    reason = "canonical CHROM__LOCUS__POS identifier generated"
+  )
+  identifier.dictionary <- dplyr::bind_rows(
+    identifier.dictionary,
+    marker.dictionary
+  ) |>
+    dplyr::distinct()
+  dictionary.path <- .write_identifier_synonyms(
+    dictionary = identifier.dictionary,
+    path.folder = path.folder,
+    file.date = file.date,
+    verbose = verbose
+  )
 
   # SilicoDArT ---------------------------------------------------------------
   if (identical(dart.check$dart.format, "silico.dart")) {
@@ -402,6 +425,8 @@ read_dart <- function(
       open = TRUE,
       verbose = verbose
     )
+    attr(dart.gds, "identifier_dictionary") <- identifier.dictionary
+    attr(dart.gds, "identifier_dictionary_file") <- dictionary.path
 
     if (verbose) {
       message(stringi::stri_pad_both(
@@ -431,6 +456,8 @@ read_dart <- function(
           by = "ID_SEQ"
         )
       write_genome(data = tidy, filename = filename, verbose = verbose)
+      attr(tidy, "identifier_dictionary") <- identifier.dictionary
+      attr(tidy, "identifier_dictionary_file") <- dictionary.path
       return(tidy)
     }
     return(dart.gds)
@@ -567,6 +594,8 @@ read_dart <- function(
     open = TRUE,
     verbose = verbose
   )
+  attr(dart.gds, "identifier_dictionary") <- identifier.dictionary
+  attr(dart.gds, "identifier_dictionary_file") <- dictionary.path
 
   if (verbose) message("done!")
 
@@ -627,6 +656,8 @@ read_dart <- function(
   message("Number of SNPs: ", n.snp)
   summary_strata(strata)
   if (tidy.dart) {
+    attr(dart.tidy, "identifier_dictionary") <- identifier.dictionary
+    attr(dart.tidy, "identifier_dictionary_file") <- dictionary.path
     return(dart.tidy)
   } else {
     return(dart.gds)

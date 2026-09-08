@@ -60,7 +60,8 @@ do not subsequently remove invariant sites or filter by MAF/MAC.}
 \value{
 A \code{SeqVarGDSClass} object (GDS) with a \code{/metadata} node
 containing per-marker and per-individual metadata and a record of all
-filters applied.
+filters applied. The identifier_dictionary and identifier_dictionary_file
+attributes point to the identifier audit produced during this import.
 }
 \description{
 Read a VCF file and convert it to a
@@ -82,6 +83,12 @@ Typical performance (rough order of magnitude):
 
 The resulting GDS file can be reopened almost instantly in a later R session
 with \code{genometranslator::read_genome()}. So it's worth waiting.
+
+Sample, population, and marker identifiers that change during import are
+written to
+\code{genometranslator_dictionary_synonyms_YYYYMMDD@HHMM.tsv}. The long-form
+dictionary records the entity, source format, original identifier,
+standardized identifier, and reason. Unchanged identifiers are omitted.
 }
 \section{Dependencies}{
 

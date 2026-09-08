@@ -28,6 +28,10 @@ testthat::test_that("read_fstat rejects inconsistent rows", {
 })
 
 testthat::test_that("read_genepop handles long and wide output", {
+  output <- tempfile("genepop_reader_")
+  dir.create(output)
+  old <- setwd(output)
+  on.exit(setwd(old), add = TRUE)
   path <- tempfile(fileext = ".gen")
   writeLines(c(
     "Example Genepop data",
@@ -46,6 +50,29 @@ testthat::test_that("read_genepop handles long and wide output", {
   testthat::expect_true(all(nchar(long$GT) == 6L))
   testthat::expect_equal(nrow(wide), 2L)
   testthat::expect_true(all(c("STRATA", "INDIVIDUALS", "L1", "L2") %in% names(wide)))
+})
+
+testthat::test_that("read_genepop records changed sample and marker names", {
+  output <- tempfile("genepop_dictionary_")
+  dir.create(output)
+  old <- setwd(output)
+  on.exit(setwd(old), add = TRUE)
+  path <- tempfile(fileext = ".gen")
+  writeLines(c(
+    "Example Genepop data",
+    "locus one,L2",
+    "Pop",
+    "sample_1, 0101 0102"
+  ), path)
+
+  result <- genometranslator::read_genepop(path)
+  dictionary <- attr(result, "identifier_dictionary")
+  dictionary.file <- attr(result, "identifier_dictionary_file")
+
+  testthat::expect_equal(dictionary$ENTITY, c("SAMPLE", "MARKER"))
+  testthat::expect_equal(dictionary$ORIGINAL_ID, c("sample_1", "locus one"))
+  testthat::expect_equal(dictionary$STANDARDIZED_ID, c("sample-1", "locusone"))
+  testthat::expect_true(file.exists(dictionary.file))
 })
 
 testthat::test_that("read_genepop validates separators and genotype counts", {
@@ -98,6 +125,8 @@ testthat::test_that("read_gtypes rejects unsupported input clearly", {
 })
 
 testthat::test_that("read_gtypes standardizes diploid allele rows", {
+  output <- tempfile("gtypes_dictionary_")
+  dir.create(output)
   if (!methods::isClass("gtypes")) {
     methods::setClass("gtypes", slots = c(data = "data.frame"))
   }
@@ -112,11 +141,17 @@ testthat::test_that("read_gtypes standardizes diploid allele rows", {
     )
   )
 
-  result <- genometranslator::read_gtypes(x)
+  result <- genometranslator::read_gtypes(x, path.folder = output)
   by.individual <- dplyr::arrange(result, INDIVIDUALS)
 
   testthat::expect_named(result, c("STRATA", "INDIVIDUALS", "MARKERS", "GT"))
   testthat::expect_equal(by.individual$INDIVIDUALS, c("sample-1", "sample-2"))
   testthat::expect_equal(by.individual$STRATA, c("South_East", "North"))
   testthat::expect_equal(by.individual$GT, c("001002", "003000"))
+  dictionary <- attr(result, "identifier_dictionary")
+  testthat::expect_equal(
+    dictionary$ENTITY,
+    c("SAMPLE", "SAMPLE", "POPULATION")
+  )
+  testthat::expect_true(file.exists(attr(result, "identifier_dictionary_file")))
 })

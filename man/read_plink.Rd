@@ -46,6 +46,10 @@ or writers.}
 }
 \value{
 A writable \code{SeqVarGDSClass} connection for every supported flavour.
+Changed sample, population, and marker identifiers are recorded in
+\code{genometranslator_dictionary_synonyms_YYYYMMDD@HHMM.tsv}; its rows and
+path are also available through the identifier_dictionary and
+identifier_dictionary_file attributes.
 }
 \description{
 Read PLINK 1 BED/BIM/FAM, PED/MAP, or TPED/TFAM files and

@@ -15,6 +15,9 @@
 #' table. Required data-slot columns and diploid allele counts are validated.
 
 #' @param data A gtypes object (>= v.2.0.2), or its saved RDS file.
+#' @param path.folder Directory for the identifier-synonym dictionary.
+#' @param write.dictionary Write the dictionary when sample or population
+#' identifiers change during import. Default: \code{TRUE}.
 
 #' @param verbose Logical indicating whether progress messages are emitted.
 #' Default: \code{verbose = FALSE}.
@@ -24,6 +27,8 @@
 #' @return A tibble with \code{STRATA}, \code{INDIVIDUALS}, \code{MARKERS}, and
 #' six-digit \code{GT}. Nucleotide alleles use a stable A/C/G/T mapping, numeric
 #' alleles retain their values, and other labels are encoded within each locus.
+#' The identifier_dictionary and identifier_dictionary_file attributes record
+#' every changed sample or population identifier.
 #' @examples
 #' \dontrun{
 #' if (requireNamespace("strataG", quietly = TRUE)) {
@@ -40,7 +45,8 @@
 #' @author Thierry Gosselin \email{thierrygosselin@@icloud.com}
 #' @template io-dependencies
 
-read_gtypes <- function(data, verbose = FALSE) {
+read_gtypes <- function(data, path.folder = getwd(), write.dictionary = TRUE,
+  verbose = FALSE) {
 
   # Common startup -------------------------------------------------------------
   .start <- tgbase::startup(
@@ -49,6 +55,7 @@ read_gtypes <- function(data, verbose = FALSE) {
     verbose = verbose
   )
   on.exit(tgbase::teardown(.start), add = TRUE)
+  .export_flag(write.dictionary, "write.dictionary")
 
   # Checking for missing and/or default arguments ------------------------------
   if (missing(data)) rlang::abort("A gtypes object is required.")
@@ -99,6 +106,9 @@ read_gtypes <- function(data, verbose = FALSE) {
   if (any(vapply(split(input$GT, input$MARKERS),
       function(z) length(unique(z[!is.na(z)])), integer(1)) > 999L))
     rlang::abort("More than 999 alleles at a locus cannot fit the tidy GT format.")
+  original.identifiers <- dplyr::distinct(
+    dplyr::select(input, INDIVIDUALS, STRATA)
+  )
 
   # Nucleotide alleles use a stable A/C/G/T integer mapping. Numeric alleles
   # retain their codes; other labels are encoded per locus.
@@ -150,6 +160,37 @@ read_gtypes <- function(data, verbose = FALSE) {
     dplyr::group_by(STRATA, INDIVIDUALS, MARKERS) %>%
     dplyr::summarise(GT = stringi::stri_join(GT, collapse = ""), .groups = "drop") %>%
     dplyr::arrange(MARKERS, STRATA, INDIVIDUALS)
+
+  # Record every identifier changed while adapting the external object --------
+  identifier.dictionary <- dplyr::bind_rows(
+    .identifier_synonyms(
+      original = original.identifiers$INDIVIDUALS,
+      standardized = clean_ind_names(original.identifiers$INDIVIDUALS),
+      entity = "sample",
+      source.format = "GTYPES",
+      reason = "reserved separators or whitespace standardized"
+    ),
+    .identifier_synonyms(
+      original = original.identifiers$STRATA,
+      standardized = clean_pop_names(original.identifiers$STRATA, factor = FALSE),
+      entity = "population",
+      source.format = "GTYPES",
+      reason = "whitespace standardized"
+    )
+  ) |>
+    dplyr::distinct()
+  dictionary.path <- if (isTRUE(write.dictionary)) {
+    .write_identifier_synonyms(
+      dictionary = identifier.dictionary,
+      path.folder = path.folder,
+      file.date = .start$file.date,
+      verbose = verbose
+    )
+  } else {
+    NULL
+  }
+  attr(input, "identifier_dictionary") <- identifier.dictionary
+  attr(input, "identifier_dictionary_file") <- dictionary.path
 
   ## before
   # input %<>%

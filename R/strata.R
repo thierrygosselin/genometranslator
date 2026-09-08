@@ -63,6 +63,10 @@
 #' use this argument to supply the unique filename. When filename is not NULL, it
 #' will also trigger saving the strata to a file.
 #' Default: \code{filename = NULL}.
+#' @param write.dictionary Write an identifier-synonym dictionary when sample
+#' or population identifiers are standardized. Importers set this to
+#' \code{FALSE} internally and merge the rows into their format-level dictionary.
+#' Default: \code{write.dictionary = TRUE}.
 
 
 #' @details The minimum table contains \code{INDIVIDUALS} and \code{STRATA}.
@@ -88,7 +92,9 @@
 #' \item standardizes DArT \code{TARGET_ID}, when present, and sorts rows by
 #' \code{STRATA} and \code{INDIVIDUALS}; and
 #' \item writes the prepared table when filtering changed it or when
-#' \code{filename} is supplied.
+#' \code{filename} is supplied; and
+#' \item records every changed sample or population identifier in
+#' \code{genometranslator_dictionary_synonyms_YYYYMMDD@@HHMM.tsv}.
 #' }
 #'
 #' When passed to an importer, the prepared strata table takes precedence over
@@ -151,6 +157,11 @@
 #' \item{\code{pop.labels}}{The resolved group labels, when supplied.}
 #' \item{\code{pop.select}}{The standardized population selection.}
 #' \item{\code{blacklist.id}}{The standardized individual blacklist.}
+#' \item{\code{identifier.dictionary}}{A tibble mapping changed original
+#' identifiers to their standardized synonyms. Unchanged identifiers are
+#' omitted.}
+#' \item{\code{identifier.dictionary.file}}{The dictionary path, or
+#' \code{NULL} when no identifier changed or writing was disabled internally.}
 #' }
 #' @examples
 #' \dontrun{
@@ -182,6 +193,7 @@ read_strata <- function(
     keep.two = FALSE,
     path.folder = getwd(),
     filename = NULL,
+    write.dictionary = TRUE,
     verbose = FALSE
 ) {
   # Common startup -------------------------------------------------------------
@@ -191,6 +203,7 @@ read_strata <- function(
     verbose = verbose
   )
   on.exit(tgbase::teardown(.start), add = TRUE)
+  .export_flag(write.dictionary, "write.dictionary")
 
   if (missing(strata)) rlang::abort("\nMissing strata argument...\n")
   # file.date <- format(Sys.time(), "%Y%m%d@%H%M")
@@ -243,6 +256,10 @@ read_strata <- function(
       rlang::abort("`STRATA` contains missing or empty group identifiers.")
     }
 
+    # Preserve supplied identifiers before any standardization ----------------
+    original.individuals <- as.character(strata$INDIVIDUALS)
+    original.strata <- as.character(strata$STRATA)
+
     # necessary for some analysis
     # When no need for additionnal individuals metadata info
     # TARGET_ID is removed if present
@@ -251,6 +268,33 @@ read_strata <- function(
     # clean....
     strata$INDIVIDUALS <- clean_ind_names(strata$INDIVIDUALS)
     strata$STRATA <- clean_pop_names(x = strata$STRATA, factor = FALSE)
+
+    identifier.dictionary <- dplyr::bind_rows(
+      .identifier_synonyms(
+        original = original.individuals,
+        standardized = strata$INDIVIDUALS,
+        entity = "sample",
+        source.format = "STRATA",
+        reason = "reserved separators or whitespace standardized"
+      ),
+      .identifier_synonyms(
+        original = original.strata,
+        standardized = strata$STRATA,
+        entity = "population",
+        source.format = "STRATA",
+        reason = "whitespace standardized"
+      )
+    )
+    dictionary.path <- if (isTRUE(write.dictionary)) {
+      .write_identifier_synonyms(
+        dictionary = identifier.dictionary,
+        path.folder = path.folder,
+        file.date = .start$file.date,
+        verbose = verbose
+      )
+    } else {
+      NULL
+    }
 
     # unique(strata$STRATA)
     # length(unique(strata$STRATA))
@@ -364,7 +408,9 @@ read_strata <- function(
       pop.levels = pop.levels,
       pop.labels = pop.labels,
       pop.select = pop.select,
-      blacklist.id = blacklist.id)
+      blacklist.id = blacklist.id,
+      identifier.dictionary = identifier.dictionary,
+      identifier.dictionary.file = dictionary.path)
   }
   return(res)
 }#End read_strata

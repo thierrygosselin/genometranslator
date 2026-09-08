@@ -27,7 +27,9 @@ FALSE returns one genotype column per locus.}
 \item{verbose}{Display progress messages.}
 }
 \value{
-A long or wide tibble, optionally also saved as TSV.
+A long or wide tibble, optionally also saved as TSV. The
+identifier_dictionary and identifier_dictionary_file attributes provide a
+reversible audit of changed sample and marker identifiers.
 }
 \description{
 Validate and read diploid Genepop text into a long or wide
@@ -39,7 +41,10 @@ Zero denotes a missing allele. Partial missing calls are retained;
 each allele is padded to three digits in the returned GT string. Numeric
 allele labels are not nucleotide identities or inferred repeat lengths.
 Blank/duplicate cleaned individual names receive generated identifiers and
-an id_conversion attribute. The original title is retained as genepop_title.
+an id_conversion attribute. Every changed sample or locus identifier is also
+recorded in a common identifier_dictionary attribute and in
+\code{genometranslator_dictionary_synonyms_YYYYMMDD@HHMM.tsv}. The original
+title is retained as genepop_title.
 Population blocks are numbered in file order unless strata is supplied.
 Locus names are trimmed; embedded spaces are removed, and collisions rejected.
 

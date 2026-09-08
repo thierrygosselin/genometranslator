@@ -106,6 +106,67 @@ clean_pop_names <- function(x, factor = TRUE) {
   return(x)
 }#End clean_pop_names
 
+# Identifier synonym dictionaries -------------------------------------------
+.identifier_synonyms <- function(
+    original,
+    standardized,
+    entity = c("sample", "marker", "population"),
+    source.format,
+    reason = "standardized during import"
+) {
+  entity <- match.arg(entity)
+  original <- as.character(original)
+  standardized <- as.character(standardized)
+  if (length(original) != length(standardized)) {
+    rlang::abort("Original and standardized identifiers must have equal length.")
+  }
+
+  changed <- xor(is.na(original), is.na(standardized)) |
+    (!is.na(original) & !is.na(standardized) & original != standardized)
+  tibble::tibble(
+    ENTITY = toupper(entity),
+    SOURCE_FORMAT = toupper(as.character(source.format)),
+    ORIGINAL_ID = original,
+    STANDARDIZED_ID = standardized,
+    REASON = as.character(reason)
+  ) |>
+    dplyr::filter(changed) |>
+    dplyr::distinct()
+}
+
+.write_identifier_synonyms <- function(
+    dictionary,
+    path.folder = getwd(),
+    file.date = format(Sys.time(), "%Y%m%d@%H%M"),
+    verbose = TRUE
+) {
+  if (is.null(dictionary) || !nrow(dictionary)) return(NULL)
+  required <- c(
+    "ENTITY", "SOURCE_FORMAT", "ORIGINAL_ID", "STANDARDIZED_ID", "REASON"
+  )
+  if (!all(required %in% names(dictionary))) {
+    rlang::abort("The identifier dictionary does not use the required schema.")
+  }
+  dir.create(path.folder, recursive = TRUE, showWarnings = FALSE)
+  path <- file.path(
+    path.folder,
+    paste0("genometranslator_dictionary_synonyms_", file.date, ".tsv")
+  )
+  if (file.exists(path)) {
+    previous <- readr::read_tsv(
+      path,
+      col_types = readr::cols(.default = readr::col_character()),
+      progress = FALSE,
+      show_col_types = FALSE
+    )
+    dictionary <- dplyr::bind_rows(previous, dictionary) |>
+      dplyr::distinct()
+  }
+  readr::write_tsv(dplyr::select(dictionary, dplyr::all_of(required)), path)
+  if (isTRUE(verbose)) message("Identifier dictionary written: ", basename(path))
+  normalizePath(path, mustWork = TRUE)
+}
+
 
 # Genomic output filename policy ----------------------------------------------
 generate_filename <- function(

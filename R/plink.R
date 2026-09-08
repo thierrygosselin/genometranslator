@@ -159,6 +159,10 @@
 
 #' @return
 #' A writable \code{SeqVarGDSClass} connection for every supported flavour.
+#' Changed sample, population, and marker identifiers are recorded in
+#' \code{genometranslator_dictionary_synonyms_YYYYMMDD@@HHMM.tsv}; its rows and
+#' path are also available through the identifier_dictionary and
+#' identifier_dictionary_file attributes.
 
 #' @export
 #' @rdname read_plink
@@ -420,13 +424,16 @@ read_plink <- function(
     individuals.plink <- tibble::tibble(
       INDIVIDUALS_PLINK = SeqArray::seqGetData(gds, "sample.id")) %>%
       dplyr::mutate(INDIVIDUALS_CLEAN = clean_ind_names(INDIVIDUALS_PLINK))
+    identifier.dictionary <- .identifier_synonyms(
+      original = individuals.plink$INDIVIDUALS_PLINK,
+      standardized = individuals.plink$INDIVIDUALS_CLEAN,
+      entity = "sample",
+      source.format = "PLINK",
+      reason = "reserved separators or whitespace standardized"
+    )
 
     if (!identical(individuals.plink$INDIVIDUALS_PLINK, individuals.plink$INDIVIDUALS_CLEAN)) {
       if (verbose) message("Cleaning PLINK's sample names")
-      clean.id.filename <- stringi::stri_join("cleaned.plink.id.info_", file.date, ".tsv")
-      readr::write_tsv(x = individuals.plink,
-                       file = file.path(radiator.folder, clean.id.filename))
-
       update_genome_gds(gds = gds, node.name = "id.clean", value = individuals.plink)
     }
     # replace id
@@ -442,14 +449,23 @@ read_plink <- function(
 
     # sync id with STRATA---------------------------------------------------------
     if (verbose) message("Using .fam file for strata...")
-    strata <- readr::read_delim(
+    strata.input <- readr::read_delim(
       file = fam.file,
       delim = " ",
       col_names = c("STRATA", "INDIVIDUALS"),
       col_types = "cc____"
-    ) %>%
-      genometranslator::read_strata(strata = .) %$%
-      strata
+    )
+    strata.info <- genometranslator::read_strata(
+      strata = strata.input,
+      path.folder = radiator.folder,
+      write.dictionary = FALSE
+    )
+    identifier.dictionary <- dplyr::bind_rows(
+      identifier.dictionary,
+      strata.info$identifier.dictionary
+    ) |>
+      dplyr::distinct()
+    strata <- strata.info$strata
 
     id.levels <- individuals$INDIVIDUALS
     individuals %<>%
@@ -467,6 +483,11 @@ read_plink <- function(
 
     # PLINK: Markers metadata  ------------------------------------------------------
     markers.meta <- extract_markers_metadata(gds = gds)
+    input.markers <- dplyr::select(
+      markers.meta,
+      VARIANT_ID,
+      ORIGINAL_ID = LOCUS
+    )
 
     # PLINK: reference genome or de novo -------------------------------------------
     ref.genome <- detect_ref_genome(data = gds, verbose = verbose)
@@ -500,6 +521,29 @@ read_plink <- function(
         dplyr::ungroup(.) %>%
         dplyr::select(-MARKERS_NEW)
     }
+
+    marker.dictionary <- .identifier_synonyms(
+      original = input.markers$ORIGINAL_ID[
+        match(markers.meta$VARIANT_ID, input.markers$VARIANT_ID)
+      ],
+      standardized = markers.meta$MARKERS,
+      entity = "marker",
+      source.format = "PLINK",
+      reason = "canonical CHROM__LOCUS__POS identifier generated"
+    )
+    identifier.dictionary <- dplyr::bind_rows(
+      identifier.dictionary,
+      marker.dictionary
+    ) |>
+      dplyr::distinct()
+    dictionary.path <- .write_identifier_synonyms(
+      dictionary = identifier.dictionary,
+      path.folder = radiator.folder,
+      file.date = file.date,
+      verbose = verbose
+    )
+    attr(gds, "identifier_dictionary") <- identifier.dictionary
+    attr(gds, "identifier_dictionary_file") <- dictionary.path
 
     # ADD MARKERS META to GDS
     update_genome_gds(gds = gds, node.name = "markers.meta", value = markers.meta)

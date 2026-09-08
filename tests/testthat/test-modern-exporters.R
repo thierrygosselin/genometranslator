@@ -95,7 +95,7 @@ test_that("gtypes writing has a live roundtrip when strataG is installed", {
   on.exit({SeqArray::seqClose(f$gds);unlink(f$path)},add=TRUE)
   x<-write_gtypes(f$gds,strata=f$strata,verbose=FALSE)
   expect_s4_class(x,"gtypes")
-  y<-read_gtypes(x)
+  y<-read_gtypes(x, write.dictionary=FALSE)
   expect_equal(nrow(y),12)
   expect_true("002003" %in% y$GT)
 })

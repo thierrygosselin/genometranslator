@@ -92,6 +92,12 @@
 #' The resulting GDS file can be reopened almost instantly in a later R session
 #' with \code{genometranslator::read_genome()}. So it's worth waiting.
 #'
+#' Sample, population, and marker identifiers that change during import are
+#' written to
+#' \code{genometranslator_dictionary_synonyms_YYYYMMDD@@HHMM.tsv}. The long-form
+#' dictionary records the entity, source format, original identifier,
+#' standardized identifier, and reason. Unchanged identifiers are omitted.
+#'
 #' @section Provenance and structural variants:
 #' The GDS records a VCF provenance table containing the original file path,
 #' size, modification time, MD5 checksum, import time, inferred caller, exact
@@ -165,7 +171,8 @@
 #' @return
 #' A \code{SeqVarGDSClass} object (GDS) with a \code{/metadata} node
 #' containing per-marker and per-individual metadata and a record of all
-#' filters applied.
+#' filters applied. The identifier_dictionary and identifier_dictionary_file
+#' attributes point to the identifier audit produced during this import.
 #'
 #' @seealso
 #' \code{\link{tidy_genome}},
@@ -543,17 +550,17 @@ read_vcf <- function(
     dplyr::mutate(
       INDIVIDUALS_CLEAN = clean_ind_names(INDIVIDUALS_VCF)
     )
+  identifier.dictionary <- .identifier_synonyms(
+    original = individuals.vcf$INDIVIDUALS_VCF,
+    standardized = individuals.vcf$INDIVIDUALS_CLEAN,
+    entity = "sample",
+    source.format = "VCF",
+    reason = "reserved separators or whitespace standardized"
+  )
 
   if (!identical(individuals.vcf$INDIVIDUALS_VCF,
                  individuals.vcf$INDIVIDUALS_CLEAN)) {
     if (verbose) message("Cleaning VCF's sample names")
-    clean.id.filename <- stringi::stri_join("cleaned.vcf.id.info_", file.date, ".tsv")
-    readr::write_tsv(
-      x    = individuals.vcf,
-      file = file.path(radiator.folder, clean.id.filename)
-    )
-    if (verbose) message("File written: ", clean.id.filename)
-
     update_genome_gds(
       gds        = gds,
       node.name  = "id.clean",
@@ -581,14 +588,22 @@ read_vcf <- function(
   # created only inside the non-NULL strata branch but consulted later during
   # output writing, which made the default read_vcf(data = ...) workflow fail.
   missing.samples <- FALSE
-  strata <- genometranslator::read_strata(
+  strata.info <- genometranslator::read_strata(
     strata      = strata,
     pop.levels  = pop.levels,
     pop.labels  = pop.labels,
     pop.select  = pop.select,
     blacklist.id = blacklist.id,
-    keep.two    = FALSE
-  ) %$% strata
+    keep.two    = FALSE,
+    path.folder = radiator.folder,
+    write.dictionary = FALSE
+  )
+  identifier.dictionary <- dplyr::bind_rows(
+    identifier.dictionary,
+    strata.info$identifier.dictionary
+  ) |>
+    dplyr::distinct()
+  strata <- strata.info$strata
 
   if (!is.null(strata)) {
     id.levels <- individuals$INDIVIDUALS
@@ -677,6 +692,11 @@ read_vcf <- function(
 
   # Markers metadata -----------------------------------------------------------
   markers.meta <- extract_markers_metadata(gds = gds)
+  input.markers <- dplyr::select(
+    markers.meta,
+    VARIANT_ID,
+    ORIGINAL_ID = LOCUS
+  )
 
   cleaned.vcf.meta <- clean_vcf_markers_meta(
     markers.meta  = markers.meta,
@@ -692,6 +712,29 @@ read_vcf <- function(
     SeqArray::seqGetData(gds, "variant.id"))]
   detect.strand  <- cleaned.vcf.meta$detect.strand
   cleaned.vcf.meta <- NULL
+
+  marker.dictionary <- .identifier_synonyms(
+    original = input.markers$ORIGINAL_ID[
+      match(markers.meta$VARIANT_ID, input.markers$VARIANT_ID)
+    ],
+    standardized = markers.meta$MARKERS,
+    entity = "marker",
+    source.format = "VCF",
+    reason = "canonical CHROM__LOCUS__POS identifier generated"
+  )
+  identifier.dictionary <- dplyr::bind_rows(
+    identifier.dictionary,
+    marker.dictionary
+  ) |>
+    dplyr::distinct()
+  dictionary.path <- .write_identifier_synonyms(
+    dictionary = identifier.dictionary,
+    path.folder = radiator.folder,
+    file.date = file.date,
+    verbose = verbose
+  )
+  attr(gds, "identifier_dictionary") <- identifier.dictionary
+  attr(gds, "identifier_dictionary_file") <- dictionary.path
 
   update_genome_gds(
     gds       = gds,

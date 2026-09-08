@@ -4,10 +4,20 @@
 \alias{read_gtypes}
 \title{Read a gtypes object}
 \usage{
-read_gtypes(data, verbose = FALSE)
+read_gtypes(
+  data,
+  path.folder = getwd(),
+  write.dictionary = TRUE,
+  verbose = FALSE
+)
 }
 \arguments{
 \item{data}{A gtypes object (>= v.2.0.2), or its saved RDS file.}
+
+\item{path.folder}{Directory for the identifier-synonym dictionary.}
+
+\item{write.dictionary}{Write the dictionary when sample or population
+identifiers change during import. Default: \code{TRUE}.}
 
 \item{verbose}{Logical indicating whether progress messages are emitted.
 Default: \code{verbose = FALSE}.}
@@ -16,6 +26,8 @@ Default: \code{verbose = FALSE}.}
 A tibble with \code{STRATA}, \code{INDIVIDUALS}, \code{MARKERS}, and
 six-digit \code{GT}. Nucleotide alleles use a stable A/C/G/T mapping, numeric
 alleles retain their values, and other labels are encoded within each locus.
+The identifier_dictionary and identifier_dictionary_file attributes record
+every changed sample or population identifier.
 }
 \description{
 Import a diploid \pkg{strataG} \code{gtypes} object and

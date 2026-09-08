@@ -136,6 +136,8 @@ Written in the working directory:
 \item The strata file associated with this tidy dataset
 \item The allele dictionary is a tibble with columns:
 \code{MARKERS, CHROM, LOCUS, POS, REF, ALT}.
+\item Changed sample, population, and marker identifiers are recorded in
+\code{genometranslator_dictionary_synonyms_YYYYMMDD@HHMM.tsv}.
 }
 }
 \description{

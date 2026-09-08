@@ -13,6 +13,7 @@ read_strata(
   keep.two = FALSE,
   path.folder = getwd(),
   filename = NULL,
+  write.dictionary = TRUE,
   verbose = FALSE
 )
 }
@@ -74,6 +75,11 @@ use this argument to supply the unique filename. When filename is not NULL, it
 will also trigger saving the strata to a file.
 Default: \code{filename = NULL}.}
 
+\item{write.dictionary}{Write an identifier-synonym dictionary when sample
+or population identifiers are standardized. Importers set this to
+\code{FALSE} internally and merge the rows into their format-level dictionary.
+Default: \code{write.dictionary = TRUE}.}
+
 \item{verbose}{Logical indicating whether progress messages are emitted.
 Default: \code{verbose = FALSE}.}
 }
@@ -86,6 +92,11 @@ sample-metadata table.}
 \item{\code{pop.labels}}{The resolved group labels, when supplied.}
 \item{\code{pop.select}}{The standardized population selection.}
 \item{\code{blacklist.id}}{The standardized individual blacklist.}
+\item{\code{identifier.dictionary}}{A tibble mapping changed original
+identifiers to their standardized synonyms. Unchanged identifiers are
+omitted.}
+\item{\code{identifier.dictionary.file}}{The dictionary path, or
+\code{NULL} when no identifier changed or writing was disabled internally.}
 }
 }
 \description{
@@ -122,7 +133,9 @@ only groups supplied through \code{pop.select};
 \item standardizes DArT \code{TARGET_ID}, when present, and sorts rows by
 \code{STRATA} and \code{INDIVIDUALS}; and
 \item writes the prepared table when filtering changed it or when
-\code{filename} is supplied.
+\code{filename} is supplied; and
+\item records every changed sample or population identifier in
+\code{genometranslator_dictionary_synonyms_YYYYMMDD@HHMM.tsv}.
 }
 
 When passed to an importer, the prepared strata table takes precedence over
