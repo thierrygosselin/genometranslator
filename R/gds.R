@@ -79,10 +79,17 @@ genome_gds <- function(
     filename <- paste0(filename, ".gds")
   }
 
-  temp.file <- stringi::stri_join("radiator_temp_", format(Sys.time(), "%Y%m%d@%H%M"))
+  temp.file <- stringi::stri_join("genometranslator_temp_", format(Sys.time(), "%Y%m%d@%H%M"))
 
   #Empty vcf -------------------------------------------------------------------
-  write_vcf(filename = temp.file, source = NULL, empty = TRUE)
+  # The empty VCF is an internal SeqArray bootstrap file.  Keep this helper
+  # silent so users see only the requested GDS output, not a misleading VCF.
+  write_vcf(
+    filename = temp.file,
+    source = NULL,
+    empty = TRUE,
+    verbose = FALSE
+  )
 
   # Empty GDS ------------------------------------------------------------------
   data.gds <- suppressMessages(

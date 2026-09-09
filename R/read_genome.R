@@ -207,7 +207,7 @@ read_genome <- function(
       if (gdsfmt::get.attr.gdsn(temp$root)$FileFormat == "SNP_ARRAY") {
         gdsfmt::closefn.gds(gdsfile = temp)
         tgbase::check_package(package = "SeqArray", cran = FALSE, bioc = TRUE)
-        temp.name <- stringi::stri_join("radiator_temp_", data)
+        temp.name <- stringi::stri_join("genometranslator_temp_", data)
         message("The input file is a SNP GDS file, conversion using SeqArray::seqSNP2GDS")
         SeqArray::seqSNP2GDS(data, temp.name)
         data <- SeqArray::seqOpen(gds.fn = temp.name, readonly = allow.dup, allow.duplicate = allow.dup)
