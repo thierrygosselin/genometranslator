@@ -30,5 +30,5 @@ genometranslator::summary_strata(strata)
 \seealso{
 \code{\link{read_strata}},
 \code{\link{change_pop_names}},
-\code{\link{join_strata}}
+\code{\link{update_gds_strata}}
 }

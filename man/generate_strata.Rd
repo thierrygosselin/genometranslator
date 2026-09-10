@@ -7,8 +7,7 @@
 generate_strata(data, pop.id = FALSE)
 }
 \arguments{
-\item{data}{A tidy dataset object.
-Documented in \code{\link{tidy_genome}}.}
+\item{data}{A tidy data frame, or an open genometranslator GDS object.}
 
 \item{pop.id}{(logical) When \code{pop.id = TRUE}, the strata returns
 the stratification colname \code{POP_ID}.
@@ -23,7 +22,7 @@ The function uses the \code{POP_ID} or \code{STRATA} columns along the
 \seealso{
 \code{\link{read_strata}}, \code{\link{summary_strata}},
 \code{\link{change_pop_names}},
-\code{\link{join_strata}}
+\code{\link{update_gds_strata}}
 }
 \author{
 Thierry Gosselin \email{thierrygosselin@icloud.com}

@@ -142,7 +142,7 @@
 
 #' @seealso \code{\link{summary_strata}},
 #' \code{\link{change_pop_names}},
-#' \code{\link{join_strata}}
+#' \code{\link{update_gds_strata}}
 
 #' @rdname read_strata
 #' @param verbose Logical indicating whether progress messages are emitted.
@@ -423,7 +423,7 @@ read_strata <- function(
 #' @param strata (path or object) The strata file or object.
 #' @seealso \code{\link{read_strata}},
 #' \code{\link{change_pop_names}},
-#' \code{\link{join_strata}}
+#' \code{\link{update_gds_strata}}
 #' @rdname summary_strata
 #' @export
 #' @return
@@ -487,7 +487,7 @@ summary_strata <- function(strata) {
 #' Default: \code{filename = NULL}.
 #' @seealso \code{\link{read_strata}}, \code{\link{summary_strata}},
 #' \code{\link{change_pop_names}},
-#' \code{\link{join_strata}}
+#' \code{\link{update_gds_strata}}
 
 #' @return a strata object and file, if requested. The file is tab delimited
 #' with 2 columns named:
@@ -565,7 +565,7 @@ individuals2strata <- function(
 #' @inheritParams read_strata
 #' @seealso \code{\link{read_strata}}, \code{\link{summary_strata}},
 #'
-#' \code{\link{join_strata}}
+#' \code{\link{update_gds_strata}}
 
 #' @rdname change_pop_names
 #' @export
@@ -665,19 +665,21 @@ check_pop_levels <- function(
 
 
 
-# join_strata ------------------------------------------------------------------
+# update_gds_strata ------------------------------------------------------------
 
-#' @name join_strata
-#' @title Join the strata with the data
-#' @description The function first filters individuals in data then include the
-#' strata.
-#' @param data A tidy dataset object.
-#' Documented in \code{\link{tidy_genome}}.
-#' @return The data filtered by the strata by individuals.
+#' @name update_gds_strata
+#' @title Join sample metadata with genomic data
+#' @description Join a prepared metadata table to a tidy data frame or to a
+#' genometranslator GDS object. Matching is always performed by
+#' \code{INDIVIDUALS}, never by row order. For a GDS object, the joined metadata
+#' is written to its \code{individuals.meta} node and the active sample filter
+#' is synchronized to samples represented in the metadata.
+#' @param data A tidy data frame, or an open genometranslator GDS object.
+#' @return A data frame for tabular input, or the updated GDS object for GDS input.
 
 #' @examples
 #' \dontrun{
-#' data <- genometranslator::join_strata(
+#' data <- genometranslator::update_gds_strata(
 #'     data = my_tidy_dataset_object,
 #'     strata = my_strata_object)
 #' }
@@ -688,7 +690,7 @@ check_pop_levels <- function(
 
 
 
-#' @rdname join_strata
+#' @rdname update_gds_strata
 #' @param pop.id (logical) When \code{pop.id = TRUE}, the strata returns
 #' the stratification colname \code{POP_ID}.
 #' With the default, Returns \code{STRATA}.
@@ -706,22 +708,56 @@ check_pop_levels <- function(
 
 #' @author Thierry Gosselin \email{thierrygosselin@@icloud.com}
 
-join_strata <- function(data, strata = NULL, pop.id = FALSE, verbose = TRUE) {
+update_gds_strata <- function(data, strata = NULL, pop.id = FALSE, verbose = TRUE) {
   if (is.null(strata)) return(data)
+
+  # Read and validate metadata once for both tabular and GDS inputs -----------
+  strata <- genometranslator::read_strata(
+    strata = strata, write.dictionary = FALSE, verbose = FALSE
+  )$strata
+  if (is.null(strata) || !rlang::has_name(strata, "STRATA")) {
+    rlang::abort("`strata` must contain INDIVIDUALS and STRATA.")
+  }
+
+  # GDS metadata is keyed by sample.id, not by the physical row order of a table
+  is.gds <- inherits(data, "SeqVarGDSClass") || inherits(data, "SNPGDSFileClass") ||
+    inherits(data, "gds.class")
+  if (is.gds) {
+    ids <- as.character(SeqArray::seqGetData(data, "sample.id"))
+    keep <- ids %in% as.character(strata$INDIVIDUALS)
+    if (!any(keep)) {
+      rlang::abort("No GDS samples match the supplied INDIVIDUALS identifiers.")
+    }
+    # Keep every GDS sample in the audit table, including samples absent from
+    # the supplied metadata; those samples are explicitly blacklisted below.
+    existing <- genometranslator::extract_individuals_metadata(
+      gds = data, whitelist = FALSE, verbose = FALSE
+    )
+    existing <- existing[match(ids, existing$INDIVIDUALS), , drop = FALSE]
+    joined <- strata[match(ids, strata$INDIVIDUALS), , drop = FALSE]
+    # Supplied metadata replace same-named fields; existing fields are retained.
+    existing <- existing[, setdiff(names(existing), names(joined)), drop = FALSE]
+    joined <- dplyr::bind_cols(existing, joined)
+    joined$FILTERS <- dplyr::if_else(keep, "whitelist", "blacklist")
+    genometranslator::update_genome_gds(
+      gds = data, node.name = "individuals.meta", value = joined,
+      sync = TRUE, verbose = verbose
+    )
+    if (verbose) message("    Number of strata: ", dplyr::n_distinct(joined$STRATA),
+                         "\n    Number of individuals: ", nrow(joined))
+    return(data)
+  }
+
+  if (!is.data.frame(data) || !rlang::has_name(data, "INDIVIDUALS")) {
+    rlang::abort("`data` must be a data frame or an open genometranslator GDS object.")
+  }
   if (verbose) message("Synchronizing data and strata...")
-  data %<>% dplyr::select(-tidyselect::any_of(c("POP_ID", "STRATA")))
-  strata %<>% dplyr::filter(INDIVIDUALS %in% data$INDIVIDUALS)
-
-  if (nrow(strata) == 0) {
-    rlang::abort("No more individuals in your data, check data and strata ID names...")
-  }
-
-  data %<>% dplyr::filter(INDIVIDUALS %in% strata$INDIVIDUALS)
-  if (nrow(data) == 0) {
-    rlang::abort("No more individuals in your data, check data and strata ID names...")
-  }
-
-  suppressWarnings(data %<>% dplyr::left_join(strata, by = "INDIVIDUALS"))
+  data <- dplyr::select(data, -tidyselect::any_of(c("POP_ID", "STRATA")))
+  strata <- dplyr::filter(strata, INDIVIDUALS %in% data$INDIVIDUALS)
+  if (nrow(strata) == 0) rlang::abort("No data individuals match the supplied strata identifiers.")
+  data <- dplyr::filter(data, INDIVIDUALS %in% strata$INDIVIDUALS)
+  if (nrow(data) == 0) rlang::abort("No data individuals match the supplied strata identifiers.")
+  data <- dplyr::left_join(data, strata, by = "INDIVIDUALS")
   if (verbose) {
     if (rlang::has_name(data, "POP_ID")) {
       message("    Number of strata: ", length(unique(data$POP_ID)))
@@ -739,8 +775,7 @@ join_strata <- function(data, strata = NULL, pop.id = FALSE, verbose = TRUE) {
   }
 
   return(data)
-}#End join_strata
-
+}#End update_gds_strata
 
 # generate_strata ------------------------------------------------------------------
 
@@ -750,10 +785,10 @@ join_strata <- function(data, strata = NULL, pop.id = FALSE, verbose = TRUE) {
 #' The function uses the \code{POP_ID} or \code{STRATA} columns along the
 #' \code{INDIVIDUALS}.
 
-#' @inheritParams join_strata
+#' @inheritParams update_gds_strata
 #' @seealso \code{\link{read_strata}}, \code{\link{summary_strata}},
 #' \code{\link{change_pop_names}},
-#' \code{\link{join_strata}}
+#' \code{\link{update_gds_strata}}
 
 #' @rdname generate_strata
 #' @param pop.id (logical) When \code{pop.id = TRUE}, the strata returns

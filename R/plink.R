@@ -470,7 +470,7 @@ read_plink <- function(
     id.levels <- individuals$INDIVIDUALS
     individuals %<>%
       dplyr::left_join(
-        join_strata(individuals, strata, verbose = verbose) %>%
+        update_gds_strata(individuals, strata, verbose = verbose) %>%
           dplyr::mutate(FILTERS = "whitelist")
         , by = "INDIVIDUALS"
       ) %>%

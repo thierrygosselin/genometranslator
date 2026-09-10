@@ -36,7 +36,7 @@ reorder the levels.
 \seealso{
 \code{\link{read_strata}}, \code{\link{summary_strata}},
 
-\code{\link{join_strata}}
+\code{\link{update_gds_strata}}
 }
 \author{
 Thierry Gosselin \email{thierrygosselin@icloud.com}
