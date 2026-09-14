@@ -46,6 +46,14 @@ testthat::test_that("read_dart imports a minimal SilicoDArT count file", {
     c("sample-one", "sample-two")
   )
   testthat::expect_equal(length(SeqArray::seqGetData(result, "variant.id")), 2L)
+  # The template's empty chromosome cache must not survive DArT conversion.
+  cache.absent <- vapply(c("@chrom_rle_val", "@chrom_rle_len"), function(name)
+    is.null(gdsfmt::index.gdsn(result, name, silent = TRUE)), logical(1))
+  testthat::expect_true(all(cache.absent))
+  if (all(cache.absent)) {
+    chromosome <- gdsfmt::read.gdsn(gdsfmt::index.gdsn(result, "chromosome"))
+    testthat::expect_identical(SeqArray::seqGetData(result, "chromosome"), chromosome)
+  }
   testthat::expect_match(
     extract_data_source(result),
     "dart.silicodart.counts"

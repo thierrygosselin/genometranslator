@@ -108,6 +108,15 @@ genome_gds <- function(
   # Removing VCF file
   file.remove(paste0(temp.file, ".vcf"))
 
+  # Invalidate chromosome indexes from the empty template-----------------------
+  # These run-length caches describe zero variants. Keeping them while adding
+  # chromosomes can crash SeqArray's native reader. New readers reconstruct
+  # the index from the populated chromosome node when these caches are absent.
+  for (name in c("@chrom_rle_val", "@chrom_rle_len")) {
+    index <- gdsfmt::index.gdsn(data.gds, name, silent = TRUE)
+    if (!is.null(index)) gdsfmt::delete.gdsn(index)
+  }
+
   # Add genotype node now...
   genotype.node <- gdsfmt::addfolder.gdsn(
     node = data.gds,
