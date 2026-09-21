@@ -1,7 +1,8 @@
 #' Check genometranslator dependencies
 #'
 #' Reports required and optional R packages and checks whether the optional
-#' \command{bcftools} and \command{plink2} executables are available. This function is intentionally
+#' \command{bcftools}, \command{plink2}, \command{vcf2zarr}, and
+#' \command{vcztools} executables are available. This function is intentionally
 #' diagnostic: it does not modify the R library or a Conda environment.
 #'
 #' @param verbose Logical. Print installation guidance for missing components.
@@ -47,12 +48,19 @@ genometranslator_dependencies <- function(verbose = TRUE) {
   )
 
   executables <- tibble::tibble(
-    component = c("bcftools", "plink2"),
-    source = "Conda, Homebrew, or system PATH",
+    component = c("bcftools", "plink2", "vcf2zarr", "vcztools"),
+    source = c(
+      "Conda, Homebrew, or system PATH",
+      "Conda, Homebrew, or system PATH",
+      "Bioconda or system PATH",
+      "Python environment or system PATH"
+    ),
     required = FALSE,
     available = c(
       nzchar(Sys.which("bcftools")),
-      nzchar(Sys.which("plink2"))
+      nzchar(Sys.which("plink2")),
+      nzchar(Sys.which("vcf2zarr")),
+      nzchar(Sys.which("vcztools"))
     )
   )
   result <- dplyr::bind_rows(packages, executables)

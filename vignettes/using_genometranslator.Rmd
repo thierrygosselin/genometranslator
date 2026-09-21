@@ -31,8 +31,8 @@ There are two ways to read or write data:
 
 * `read_genome()` and `write_genome()` provide a simple interface and select a
   format-specific function automatically;
-* functions such as `read_vcf()`, `read_dart()`, and `write_bayescan()` expose
-  arguments specific to a particular format.
+* functions such as `read_vcf()`, `read_vcz()`, `read_dart()`, and
+  `write_bayescan()` expose arguments specific to a particular format.
 
 The package uses a GDS-first workflow. Readers return a file-backed GDS for
 formats such as VCF, DArT, and PLINK, allowing large datasets to be inspected,
@@ -441,14 +441,17 @@ genome <- read_genome(
 )
 ```
 
-The same entry point can be tried with a DArT, FSTAT, Genepop, GDS, PLINK, or
-package-native genomic file, and with `genind`, `genlight`, or `gtypes` objects:
+The same entry point can be tried with a VCF Zarr, DArT, FSTAT, Genepop, GDS,
+PLINK, or package-native genomic file, and with `genind`, `genlight`, or
+`gtypes` objects:
 
 ```{r read-genome-dart, eval=FALSE}
 dart_genome <- read_genome(
   data = "dart_counts.csv",
   strata = "dart_strata.tsv"
 )
+
+vcz_genome <- read_genome("study.vcz")
 ```
 
 `write_genome()` dispatches to a format-specific writer. Specify `output`
@@ -466,6 +469,13 @@ write_genome(
   data = genome,
   output = "vcf",
   filename = "shark_filtered",
+  verbose = TRUE
+)
+
+write_genome(
+  data = genome,
+  output = "zarr",
+  filename = "shark_filtered.vcz",
   verbose = TRUE
 )
 ```
@@ -493,6 +503,119 @@ Original site-level INFO summaries are not recalculated when samples change;
 recalculate cohort-dependent AF/AC/AN/NS/DP before interpreting them.
 BCF is binary VCF, not blocked gVCF. Legacy tidy input remains supported,
 but only through its existing limited genotype-table translation.
+
+### Export VCF Zarr
+
+`write_zarr()` exports the active samples, variants, genotype calls, and
+available VCF annotations to a chunked VCF Zarr store. It first creates a
+temporary VCF from the active SeqArray selection, then calls the reference
+`vcf2zarr` converter from `bio2zarr`. This route retains the VCF data model,
+including multiallelic records and explicit missing genotypes, rather than
+reducing calls to a dosage matrix.
+
+```{r zarr-export, eval=FALSE}
+zarr_path <- write_zarr(
+  data = genome,
+  filename = "study.vcz",
+  variants.chunk.size = 10000L,
+  samples.chunk.size = 1000L,
+  parallel.core = 8L,
+  zarr.version = 2L
+)
+```
+
+The `.vcz` and `.zarr` extensions are both recognized. Zarr version 2 is the
+default because the current VCF Zarr 0.5 specification is defined against Zarr
+2; `zarr.version = 3L` is available for tools that support the newer storage
+version. Chunk sizes should reflect the expected access pattern: smaller
+variant chunks favour narrow region queries, while larger chunks reduce object
+and metadata overhead during broad scans. `local.alleles = TRUE` can reduce
+storage for datasets with many alleles, but downstream software must support
+the local-allele fields.
+
+Install the Bioconda package in the environment from which R is launched. Mamba
+is preferred for faster dependency resolution; Conda is an equivalent fallback:
+
+```bash
+mamba install \
+  --name genomics \
+  --channel conda-forge \
+  --channel bioconda \
+  --strict-channel-priority \
+  bio2zarr
+
+# Or use conda with the same arguments:
+conda install \
+  --name genomics \
+  --channel conda-forge \
+  --channel bioconda \
+  --strict-channel-priority \
+  bio2zarr
+
+conda activate genomics
+which vcf2zarr
+vcf2zarr --help
+```
+
+The Bioconda package includes VCF support and compiled dependencies. When
+Mamba and Conda are unavailable, use the explicit VCF extra rather than the
+base PyPI package: `python -m pip install "bio2zarr[vcf]"`.
+
+```{r check-vcf2zarr, eval=FALSE}
+Sys.which("vcf2zarr")
+genometranslator_dependencies()
+```
+
+Start R or RStudio from the activated environment. An empty
+`Sys.which("vcf2zarr")` result means that environment is not on the R session's
+`PATH`.
+
+The same export is available through `write_genome(..., output = "zarr")`, and
+the output format is inferred from a `.vcz` or `.zarr` filename. Existing
+stores are protected unless `overwrite = TRUE`. The new store is created at a
+staging path and published only after conversion succeeds.
+
+### Import VCF Zarr
+
+`read_vcz()` imports a standards-based VCF Zarr store. `read_zarr()` is a
+convenience alias, and `read_genome()` dispatches to the same reader when the
+path ends in `.vcz` or `.zarr`:
+
+```{r zarr-import, eval=FALSE}
+genome <- read_vcz(
+  data = "study.vcz",
+  strata = "strata.tsv",
+  parallel.core = 8L
+)
+
+genome <- read_zarr("study.zarr")
+genome <- read_genome("study.vcz")
+```
+
+The reader calls `vcztools view`, streams its output to a temporary VCF on
+disk, and then uses `read_vcf()`. This avoids collecting the decoded VCF in R
+memory and keeps the existing VCF validation and GDS conversion path. The GDS
+records the original store and `vcztools` version in `vcz.provenance`.
+
+Install `vcztools` in the same activated `genomics` environment. If it is not
+available from the configured Conda-compatible channels, use the necessary
+PyPI fallback:
+
+```bash
+conda activate genomics
+python -m pip install vcztools
+which vcztools
+vcztools --help
+```
+
+```{r check-vcztools, eval=FALSE}
+Sys.which("vcztools")
+genometranslator_dependencies()
+```
+
+Only VCF Zarr stores are accepted. An arbitrary directory ending in `.zarr`
+does not necessarily implement the VCF schema. Retain the source VCF or GDS
+when exact archival preservation is required.
 
 ### Export an Arlequin project
 

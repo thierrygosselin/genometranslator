@@ -82,6 +82,18 @@ Imported INFO/FORMAT fields can be retained in GDS and exported again; request
 `vcf.metadata = TRUE` when all FORMAT annotations are needed. Inspect import
 options because caller-specific defaults may retain only a subset of fields.
 
+For VCF Zarr output, `write_zarr()` delegates the VCF-to-Zarr encoding to the
+reference `vcf2zarr` implementation from `bio2zarr`. The package therefore does
+not maintain a second, partial interpretation of the VCF Zarr specification.
+The fidelity of a Zarr export still depends on which INFO and FORMAT fields
+were retained when the source VCF was imported into GDS.
+
+For VCF Zarr input, `read_vcz()` (also available as `read_zarr()`) delegates
+decoding to `vcztools view` and then imports the streamed temporary VCF through
+`read_vcf()`. `read_genome()` selects this path automatically for `.vcz` and
+`.zarr` inputs. This supports the VCF Zarr schema rather than arbitrary Zarr
+arrays.
+
 The comparison also exposed issues in genometranslator, addressed as follows:
 
 - VCF chromosome names are imported without SeqArray's default `chr` stripping.

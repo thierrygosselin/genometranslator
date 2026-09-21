@@ -9,6 +9,18 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
+## VCF Zarr is supported; arbitrary Zarr is not
+
+The package writes standards-based VCF Zarr with `write_zarr()` and imports it
+with `read_vcz()` or the `read_zarr()` alias. `read_genome()` detects `.vcz`
+and `.zarr` paths automatically. Import uses `vcztools view` to stream the
+store to a temporary VCF and then follows the established `read_vcf()` route.
+
+This support applies to stores that implement the VCF Zarr schema. The `.zarr`
+suffix alone does not define a genomic data model, so arbitrary Zarr arrays are
+not supported. Keep the source VCF or GDS when exact archival preservation is
+required, and retain every INFO and FORMAT field needed downstream.
+
 ## related: writer retired
 
 **The dedicated `write_related()` writer is no longer supported.** Its source

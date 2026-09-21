@@ -16,8 +16,8 @@ read_genome(
 )
 }
 \arguments{
-\item{data}{A file in the working directory ending with .arrow.parquet or .gds,
-a TSV or legacy RAD/FST file, or an existing wide/tidy genomic table.}
+\item{data}{A supported genomic file or object, including VCF Zarr stores
+ending in .vcz or .zarr.}
 
 \item{strata}{Optional strata data or filename passed to readers that support
 it. Default: \code{strata = NULL}.}
@@ -73,7 +73,8 @@ core packages, optional packages, and external executables.
 This dispatcher uses the dependencies documented by the selected
 format-specific \code{read_*()} function. Legacy FST/RAD files additionally
 require the optional CRAN package \pkg{fst}; VCF preparation may require the
-optional \command{bcftools} executable.
+optional \command{bcftools} executable. VCF Zarr input requires the optional
+\command{vcztools} executable.
 }
 
 \examples{

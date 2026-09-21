@@ -58,9 +58,11 @@ reference:
   - read_gtypes
   - read_plink
   - read_vcf
+  - read_vcz
+  - read_zarr
 
 - title: Write genomic data
-  desc: Export genomic data without silently filtering samples or markers.
+  desc: Export genomic data, including VCF Zarr, without silently filtering samples or markers.
   contents:
   - starts_with("write_")
 

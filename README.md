@@ -7,7 +7,7 @@
 state and is being actively
 developed.](http://www.repostatus.org/badges/latest/active.svg)](http://www.repostatus.org/#active)
 [![packageversion](https://img.shields.io/badge/Package%20version-0.0.0.9000-orange.svg)](commits/master)
-[![Last-changedate](https://img.shields.io/badge/last%20change-2026--09--15-brightgreen.svg)](/commits/master)
+[![Last-changedate](https://img.shields.io/badge/last%20change-2026--09--20-brightgreen.svg)](/commits/master)
 <!-- badges: end -->
 
 `genometranslator` reads, standardizes, and writes individual genomic
@@ -15,14 +15,20 @@ data. The easiest interface is `read_genome()` and `write_genome()`. Use
 the format-specific `read_*()` or `write_*()` functions when more
 control is needed.
 
+Alongside established population-genetic formats, the package reads and
+writes standards-based VCF Zarr stores. Use `read_vcz()` (or its
+`read_zarr()` alias) for explicit import, or let `read_genome()` detect
+`.vcz` and `.zarr` paths.
+
 The genomic datasets remain in a file-backed GDS rather than being
 expanded into an R data frame unless that conversion is requested
 explicitly.
 
 ## Quick start
 
-`read_genome()` detects VCF, DArT, PLINK, FSTAT, Genepop, GDS, and
-supported R genomic objects and dispatches to the corresponding reader:
+`read_genome()` detects VCF, VCF Zarr, DArT, PLINK, FSTAT, Genepop, GDS,
+and supported R genomic objects and dispatches to the corresponding
+reader:
 
 ``` r
 genome <- genometranslator::read_genome(
@@ -43,6 +49,31 @@ genome <- genometranslator::read_vcf(
   all.sites = TRUE
 )
 ```
+
+Export the active selection to VCF Zarr for chunked, array-oriented
+access:
+
+``` r
+zarr_path <- genometranslator::write_zarr(
+  data = genome,
+  filename = "individuals.vcz",
+  variants.chunk.size = 10000L,
+  samples.chunk.size = 1000L,
+  parallel.core = 8L
+)
+```
+
+This export requires the optional `vcf2zarr` executable described below.
+
+Import a VCF Zarr store explicitly, or use the generic reader:
+
+``` r
+genome <- genometranslator::read_vcz("individuals.vcz")
+genome <- genometranslator::read_genome("individuals.zarr")
+```
+
+Import requires the optional `vcztools` executable. It streams the store
+to a temporary VCF and then uses the established `read_vcf()` path.
 
 Use `tidy_genome()` only when an in-memory table is genuinely needed:
 
@@ -109,6 +140,74 @@ for the exact dependency and data requirements of that format.
 
 More information in the [get-started
 vignette](articles/using_genometranslator.html).
+
+### Optional VCF Zarr tools
+
+`write_zarr()` writes the VCF Zarr specification through the reference
+`vcf2zarr` converter supplied by `bio2zarr`. Prefer the Bioconda package
+because it includes VCF support and its compiled dependencies. Mamba is
+recommended for faster dependency resolution; Conda installs the same
+packages and is the supported fallback.
+
+``` bash
+mamba install \
+  --name genomics \
+  --channel conda-forge \
+  --channel bioconda \
+  --strict-channel-priority \
+  bio2zarr
+
+# Equivalent fallback when Mamba is unavailable:
+conda install \
+  --name genomics \
+  --channel conda-forge \
+  --channel bioconda \
+  --strict-channel-priority \
+  bio2zarr
+
+conda activate genomics
+which vcf2zarr
+vcf2zarr --help
+```
+
+Start R or RStudio from the activated environment. If neither Mamba nor
+Conda can be used, the PyPI fallback must request the VCF dependencies
+explicitly:
+
+``` bash
+python -m pip install "bio2zarr[vcf]"
+```
+
+``` r
+Sys.which("vcf2zarr")
+genometranslator::write_zarr("study.gds", filename = "study.vcz")
+```
+
+An empty result from `Sys.which("vcf2zarr")` means that the R session
+was not started with the environment containing `bio2zarr` on `PATH`.
+
+The same writer is available through
+`write_genome(..., output = "zarr")`.
+
+`read_vcz()`, `read_zarr()`, and automatic `.vcz`/`.zarr` handling in
+`read_genome()` use `vcztools`. Install it in the same activated
+`genomics` environment. When it is unavailable from your configured
+Conda-compatible channels, use the necessary PyPI fallback:
+
+``` bash
+conda activate genomics
+python -m pip install vcztools
+which vcztools
+vcztools --help
+```
+
+``` r
+Sys.which("vcztools")
+genometranslator::read_vcz("study.vcz")
+```
+
+These readers accept VCF Zarr stores only; an arbitrary `.zarr` dataset
+does not contain the VCF schema required by the importer.
 
 ### Optional bcftools executable
 
@@ -182,7 +281,7 @@ or DOI is available:
 > Gosselin, T. (2026). *genometranslator: Read, standardize and
 > translate genomic data*. R package version 0.0.0.9000.
 > <https://github.com/thierrygosselin/genometranslator>. Accessed
-> 2026-09-15.
+> 2026-09-20.
 
 ## Website and support
 

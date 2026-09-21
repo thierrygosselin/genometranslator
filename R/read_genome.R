@@ -10,7 +10,8 @@
 #' This dispatcher uses the dependencies documented by the selected
 #' format-specific \code{read_*()} function. Legacy FST/RAD files additionally
 #' require the optional CRAN package \pkg{fst}; VCF preparation may require the
-#' optional \command{bcftools} executable.
+#' optional \command{bcftools} executable. VCF Zarr input requires the optional
+#' \command{vcztools} executable.
 #' @description Detect a supported genomic format and route it to the
 #' appropriate format-specific reader. The generic interface uses the defaults
 #' of each \code{read_*()} function; call that reader directly when additional
@@ -22,8 +23,8 @@
 #' file system.
 
 
-#' @param data A file in the working directory ending with .arrow.parquet or .gds,
-#' a TSV or legacy RAD/FST file, or an existing wide/tidy genomic table.
+#' @param data A supported genomic file or object, including VCF Zarr stores
+#' ending in .vcz or .zarr.
 #' @param strata Optional strata data or filename passed to readers that support
 #' it. Default: \code{strata = NULL}.
 #' @param parallel.core Number of processor cores passed to readers that support
@@ -126,6 +127,14 @@ read_genome <- function(
   }
   if (identical(data.type, "vcf.file")) {
     return(read_vcf(
+      data = data,
+      strata = strata,
+      parallel.core = parallel.core,
+      verbose = verbose
+    ))
+  }
+  if (identical(data.type, "vcz.file")) {
+    return(read_vcz(
       data = data,
       strata = strata,
       parallel.core = parallel.core,
@@ -318,6 +327,7 @@ as_tidy_genome <- function(data, import.metadata = FALSE) {
 #' @param output Optional output format. Supported values include \code{gds},
 #' \code{genepop}, \code{fstat}, \code{genind}, \code{genlight}, \code{gtypes},
 #' \code{plink}, \code{pgen}, \code{bed}, \code{ped}, \code{tped}, \code{vcf},
+#' \code{zarr},
 #' and the other formats having a corresponding package \code{write_*()}
 #' function. \code{plink} defaults to PLINK 2 PGEN output. Default:
 #' \code{output = NULL}.
@@ -390,6 +400,7 @@ write_genome <- function(
       grepl("\\.bed$", lower.filename) ~ "bed",
       grepl("\\.ped$", lower.filename) ~ "ped",
       grepl("\\.tped$", lower.filename) ~ "tped",
+      grepl("\\.(?:vcz|zarr)$", lower.filename) ~ "zarr",
       grepl("\\.parquet$", lower.filename) ~ "parquet",
       TRUE ~ NA_character_
     )

@@ -22,6 +22,7 @@ or GDS connection file}
 \item{output}{Optional output format. Supported values include \code{gds},
 \code{genepop}, \code{fstat}, \code{genind}, \code{genlight}, \code{gtypes},
 \code{plink}, \code{pgen}, \code{bed}, \code{ped}, \code{tped}, \code{vcf},
+\code{zarr},
 and the other formats having a corresponding package \code{write_*()}
 function. \code{plink} defaults to PLINK 2 PGEN output. Default:
 \code{output = NULL}.}

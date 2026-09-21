@@ -28,6 +28,7 @@
 #' \item plink.bed.file: for a plink bed file
 #' \item plink.ped.file: for a plink ped file
 #' \item plink.pgen.file: for a PLINK 2 pgen file
+#' \item vcz.file: for a VCF Zarr store ending in .vcz or .zarr
 #' \item genepop.file: for a genepop file
 #' \item haplo.file: for a stacks haplotypes file
 #' \item fstat.file: for a fstat file
@@ -63,6 +64,14 @@ detect_genomic_format <- function(data, guess = NULL){
     } # not vector
     if (is.vector(data)) {
       path.lower <- tolower(as.character(data[[1]]))
+
+      # VCF Zarr is a directory store, so detect it before readLines().
+      if (grepl("\\.(?:vcz|zarr)$", path.lower)) {
+        if (!grepl("^(?:https?|s3|gs|az|abfs|abfss)://", path.lower) &&
+            !file.exists(as.character(data[[1]])))
+          rlang::abort("The VCF Zarr store does not exist.")
+        return("vcz.file")
+      }
 
       # Detect binary and text PLINK files before reading their first line.
       # Reading a binary BED/PGEN as text is both unnecessary and unreliable.

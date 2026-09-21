@@ -13,7 +13,8 @@
 #' @param data A supported genomic file or object.
 #' @param strata Optional strata data or filename passed to readers and writers
 #'   that support it. Default: \code{strata = NULL}.
-#' @param output Character vector naming one or more output formats.
+#' @param output Character vector naming one or more output formats, such as
+#'   \code{"genepop"}, \code{"vcf"}, \code{"zarr"}, or a PLINK format.
 #' @param filename Optional output filename or prefix. Default:
 #'   \code{filename = NULL}.
 #' @param parallel.core Number of processor cores passed to readers and writers
@@ -33,6 +34,13 @@
 #'   strata = "strata.tsv",
 #'   output = "genepop",
 #'   filename = "genomes.gen"
+#' )
+#'
+#' genome_translator(
+#'   data = "individuals.vcf.gz",
+#'   strata = "strata.tsv",
+#'   output = "zarr",
+#'   filename = "individuals.vcz"
 #' )
 #' }
 genome_translator <- function(

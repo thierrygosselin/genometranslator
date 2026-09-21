@@ -33,6 +33,7 @@ One of these file format:
 \item plink.bed.file: for a plink bed file
 \item plink.ped.file: for a plink ped file
 \item plink.pgen.file: for a PLINK 2 pgen file
+\item vcz.file: for a VCF Zarr store ending in .vcz or .zarr
 \item genepop.file: for a genepop file
 \item haplo.file: for a stacks haplotypes file
 \item fstat.file: for a fstat file

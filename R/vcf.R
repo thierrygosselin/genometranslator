@@ -218,6 +218,11 @@ read_vcf <- function(
     ...
 ) {
 
+  if (is.character(data) && length(data) == 1L &&
+      grepl("\\.(?:vcz|zarr)$", data, ignore.case = TRUE)) {
+    rlang::abort("VCF Zarr input must be read with `read_vcz()` or `read_genome()`.")
+  }
+
   if (!is.null(all.sites) &&
       (!is.logical(all.sites) || length(all.sites) != 1L || is.na(all.sites))) {
     stop("all.sites must be NULL, TRUE or FALSE.")

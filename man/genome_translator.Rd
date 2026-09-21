@@ -19,7 +19,8 @@ genome_translator(
 \item{strata}{Optional strata data or filename passed to readers and writers
 that support it. Default: \code{strata = NULL}.}
 
-\item{output}{Character vector naming one or more output formats.}
+\item{output}{Character vector naming one or more output formats, such as
+\code{"genepop"}, \code{"vcf"}, \code{"zarr"}, or a PLINK format.}
 
 \item{filename}{Optional output filename or prefix. Default:
 \code{filename = NULL}.}
@@ -52,6 +53,13 @@ genome_translator(
   strata = "strata.tsv",
   output = "genepop",
   filename = "genomes.gen"
+)
+
+genome_translator(
+  data = "individuals.vcf.gz",
+  strata = "strata.tsv",
+  output = "zarr",
+  filename = "individuals.vcz"
 )
 }
 }
