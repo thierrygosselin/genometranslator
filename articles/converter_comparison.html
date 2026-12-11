@@ -579,6 +579,87 @@ phase, read counts, likelihoods, or annotations, retain the original VCF
 and use an export path that carries those fields. <a href="https://www.cog-genomics.org/plink/1.9/data#recode" class="external-link">PLINK VCF
 recode documentation</a></p>
 </div>
+<div class="section level3">
+<h3 id="mac-filtering-after-vcf-or-dart-import">MAC filtering after VCF or DArT import<a class="anchor" aria-label="anchor" href="#mac-filtering-after-vcf-or-dart-import"></a>
+</h3>
+<p>In dartR.base 1.3.0, the global filter
+<code>gl.filter.maf(threshold = 3, by.pop = FALSE)</code> turns the
+count-style threshold into a frequency. With 100 diploid samples, that
+cutoff is
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mi>/</mi><mo stretchy="false" form="prefix">(</mo><mn>2</mn><mo>×</mo><mn>100</mn><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mn>1.5</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">3/(2 \times 100) = 1.5\%</annotation></semantics></math>.
+It then compares the minor allele frequency (MAF) among the genotype
+calls at each SNP to that fixed cutoff. Identical samples and genotype
+calls give the same decision after importing a VCF, a one-row DArT SNP
+report, or a two-row DArT SNP report. <a href="https://github.com/cran/dartR.base/blob/1.3.0/R/gl.filter.maf.r#L115-L209" class="external-link">dartR
+filter source</a></p>
+<table style="width:100%;" class="table">
+<colgroup>
+<col width="14%">
+<col width="14%">
+<col width="14%">
+<col width="14%">
+<col width="14%">
+<col width="14%">
+<col width="14%">
+</colgroup>
+<thead><tr class="header">
+<th align="right">Called samples out of 100</th>
+<th align="right">REF copies</th>
+<th align="right">ALT copies</th>
+<th align="right">Observed MAC</th>
+<th align="right">MAF among calls</th>
+<th align="left">dartR <code>threshold = 3</code>
+</th>
+<th align="left">Observed MAC cutoff of 3</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="right">100</td>
+<td align="right">197</td>
+<td align="right">3</td>
+<td align="right">3</td>
+<td align="right">1.500%</td>
+<td align="left">Keep</td>
+<td align="left">Keep</td>
+</tr>
+<tr class="even">
+<td align="right">100</td>
+<td align="right">198</td>
+<td align="right">2</td>
+<td align="right">2</td>
+<td align="right">1.000%</td>
+<td align="left">Drop</td>
+<td align="left">Drop</td>
+</tr>
+<tr class="odd">
+<td align="right">67</td>
+<td align="right">132</td>
+<td align="right">2</td>
+<td align="right">2</td>
+<td align="right">1.493%</td>
+<td align="left">Drop</td>
+<td align="left">Drop</td>
+</tr>
+<tr class="even">
+<td align="right">66</td>
+<td align="right">2</td>
+<td align="right">130</td>
+<td align="right">2</td>
+<td align="right">1.515%</td>
+<td align="left"><strong>Keep</strong></td>
+<td align="left"><strong>Drop</strong></td>
+</tr>
+</tbody>
+</table>
+<p>At the last SNP, REF is the minor allele. Two copies among 132 called
+chromosomes exceed the 1.5% frequency cutoff. An observed minor allele
+count (MAC) cutoff of 3 drops that SNP.
+<code>radr::filter_mac_vcf()</code> counts allele copies from sample
+<code>GT</code> in the VCF. After sample removal or genotype masking,
+<code>radr::filter_ma(ma.stats = "mac")</code> recalculates the count on
+the active GDS panel. <a href="https://thierrygosselin.github.io/radr/articles/dartr-genometranslator-radr-comparison.html#count-thresholds-when-call-rates-vary" class="external-link">Detailed
+MAC comparison in the radr vignette</a></p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="dartr-popgen-outflank-wrapper">dartR.popgen: OutFLANK wrapper<a class="anchor" aria-label="anchor" href="#dartr-popgen-outflank-wrapper"></a>
