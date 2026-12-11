@@ -40,7 +40,7 @@ reference:
   contents:
   - read_strata
   - summary_strata
-  - join_strata
+  - update_gds_strata
   - change_pop_names
   - clean_ind_names
   - clean_pop_names

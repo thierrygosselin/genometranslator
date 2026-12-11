@@ -1223,6 +1223,22 @@ update_genome_gds <- function(
     verbose = FALSE
 ) {
 
+  # List filtering only changes the FILTERS column of an existing table.
+  # Preserve all other metadata columns and their on-disk types.
+  if (metadata.node && node.name %in% c("individuals.meta/FILTERS", "markers.meta/FILTERS")) {
+    parent <- gdsfmt::index.gdsn(gds, genome_metadata_path(gds, dirname(node.name)))
+    id.field <- if (dirname(node.name) == "individuals.meta") "INDIVIDUALS" else "VARIANT_ID"
+    n <- gdsfmt::objdesp.gdsn(gdsfmt::index.gdsn(parent, id.field))$dim
+    if (!is.character(value) || length(value) != n) {
+      rlang::abort("Supply one filter label for each row of the metadata table.")
+    }
+    gdsfmt::add.gdsn(parent, "FILTERS", value, replace = replace,
+                     compress = "ZIP_RA", closezip = TRUE)
+    if (sync) sync_gds(gds)
+    if (summary) summary_gds(gds, verbose = verbose)
+    return(invisible(NULL))
+  }
+
   if (node.name %in% c("AD", "DP", "GL")) {
     format <- gdsfmt::index.gdsn(
       node = gds, path = "annotation/format", silent = TRUE)
@@ -2784,6 +2800,9 @@ list_filters <- function(
 #' Default: \code{filter.long.ld = FALSE}.
 #' @param filter.hwe (logical, optional)
 #' Default: \code{filter.hwe = FALSE}.
+#' @param filter.lists Restore individuals and markers excluded by
+#'   \code{radr::filter_lists()}. All list-filter calls since the last reset
+#'   are restored together. Default: \code{FALSE}.
 #' @param filter.whitelist (logical, optional)
 #' Default: \code{filter.whitelist = FALSE}.
 #' @keywords internal
@@ -2822,7 +2841,8 @@ reset_filters <- function(
     filter.short.ld = FALSE,
     filter.long.ld = FALSE,
     filter.hwe = FALSE,
-    filter.whitelist = FALSE
+    filter.whitelist = FALSE,
+    filter.lists = FALSE
 ) {
   tgbase::check_package(package = "SeqArray", cran = FALSE, bioc = TRUE)
 
@@ -2835,6 +2855,7 @@ reset_filters <- function(
 
   if (data.type == "gds.file") {
     gds <- genometranslator::read_genome(gds)
+    on.exit(SeqArray::seqClose(gds), add = TRUE)
     data.type <- "SeqVarGDSClass"
   }
 
@@ -2865,6 +2886,7 @@ reset_filters <- function(
     summary_gds(gds = gds, check.sync = TRUE, verbose = TRUE)
     return(message("done"))
   }
+  if (filter.lists) reset_gds_filter_lists(gds)
   # reset individuals ----------------------------------------------------------
   reset.i <- list()
   if (filter.individuals.missing) {
@@ -2961,6 +2983,52 @@ reset_filters <- function(
   return(message("done"))
 
 }#reset_filters
+
+# Restore exclusions made by radr::filter_lists on both axes as one operation.
+reset_gds_filter_lists <- function(gds) {
+  if (isTRUE(gds$readonly)) rlang::abort("Open the GDS with write access.")
+  individuals <- extract_individuals_metadata(gds, ind.field.select = c("INDIVIDUALS", "FILTERS"))
+  markers <- extract_markers_metadata(gds, markers.meta.select = c("VARIANT_ID", "FILTERS"))
+  restore.i <- individuals$FILTERS %in% "filter.lists"
+  restore.m <- markers$FILTERS %in% "filter.lists"
+  if (!any(restore.i) && !any(restore.m)) return(invisible(NULL))
+
+  active.i <- SeqArray::seqGetData(gds, "sample.id")
+  active.m <- SeqArray::seqGetData(gds, "variant.id")
+  keep.i <- union(intersect(active.i, individuals$INDIVIDUALS[individuals$FILTERS == "whitelist"]),
+                  individuals$INDIVIDUALS[restore.i])
+  keep.m <- union(intersect(active.m, markers$VARIANT_ID[markers$FILTERS == "whitelist"]),
+                  markers$VARIANT_ID[restore.m])
+
+  folder <- tgbase::generate_folder("reset_filter_lists", prefix.int = TRUE)
+  history <- genome_parameters(generate = TRUE, initiate = TRUE, update = FALSE,
+                               data = gds, path.folder = folder)
+  update.labels <- function(reset) {
+    label <- if (reset) "whitelist" else "filter.lists"
+    if (any(restore.i)) {
+      labels <- replace(as.character(individuals$FILTERS), restore.i, label)
+      update_genome_gds(gds, node.name = "individuals.meta/FILTERS", value = labels)
+    }
+    if (any(restore.m)) {
+      labels <- replace(as.character(markers$FILTERS), restore.m, label)
+      update_genome_gds(gds, node.name = "markers.meta/FILTERS", value = labels)
+    }
+  }
+  tryCatch({
+    update.labels(TRUE)
+    sync_gds(gds, samples = keep.i, variant.id = keep.m)
+    genome_parameters(parameter.obj = history, data = gds, filter.name = "reset filter_lists",
+                      param.name = "filter.lists", values = "TRUE", comments = basename(folder))
+    gdsfmt::sync.gds(gds)
+  }, error = function(e) {
+    update.labels(FALSE)
+    sync_gds(gds, samples = active.i, variant.id = active.m)
+    write_filter_history(gds, history$filter.history)
+    unlink(folder, recursive = TRUE)
+    stop(e)
+  })
+  invisible(NULL)
+}
 
 # summary_gds ------------------------------------------------------------------
 #' @name summary_gds

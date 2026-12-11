@@ -6,8 +6,8 @@
 [![Project Status: Active – The project has reached a stable, usable
 state and is being actively
 developed.](http://www.repostatus.org/badges/latest/active.svg)](http://www.repostatus.org/#active)
-[![packageversion](https://img.shields.io/badge/Package%20version-0.0.0.9000-orange.svg)](commits/master)
-[![Last-changedate](https://img.shields.io/badge/last%20change-2026--09--20-brightgreen.svg)](/commits/master)
+[![packageversion](https://img.shields.io/badge/Package%20version-0.0.0.9001-orange.svg)](commits/master)
+[![Last-changedate](https://img.shields.io/badge/last%20change-2026--12--11-brightgreen.svg)](/commits/master)
 <!-- badges: end -->
 
 `genometranslator` reads, standardizes, and writes individual genomic
@@ -279,9 +279,9 @@ A citation can be described in this form until a dedicated publication
 or DOI is available:
 
 > Gosselin, T. (2026). *genometranslator: Read, standardize and
-> translate genomic data*. R package version 0.0.0.9000.
+> translate genomic data*. R package version 0.0.0.9001.
 > <https://github.com/thierrygosselin/genometranslator>. Accessed
-> 2026-09-20.
+> 2026-12-11.
 
 ## Website and support
 

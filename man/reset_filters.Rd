@@ -24,7 +24,8 @@ reset_filters(
   filter.short.ld = FALSE,
   filter.long.ld = FALSE,
   filter.hwe = FALSE,
-  filter.whitelist = FALSE
+  filter.whitelist = FALSE,
+  filter.lists = FALSE
 )
 }
 \arguments{
@@ -87,6 +88,10 @@ Default: \code{filter.hwe = FALSE}.}
 
 \item{filter.whitelist}{(logical, optional)
 Default: \code{filter.whitelist = FALSE}.}
+
+\item{filter.lists}{Restore individuals and markers excluded by
+\code{radr::filter_lists()}. All list-filter calls since the last reset
+are restored together. Default: \code{FALSE}.}
 }
 \description{
 List current active filters in radiator GDS object.
