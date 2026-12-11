@@ -84,10 +84,14 @@ For supported VCF/GDS workflows,
 [`read_vcf()`](https://thierrygosselin.github.io/genometranslator/reference/read_vcf.md)
 and
 [`write_vcf()`](https://thierrygosselin.github.io/genometranslator/reference/write_vcf.md)
-use SeqArray. Imported INFO/FORMAT fields can be retained in GDS and
-exported again; request `vcf.metadata = TRUE` when all FORMAT
-annotations are needed. Inspect import options because caller-specific
-defaults may retain only a subset of fields.
+use SeqArray. Imported INFO and FORMAT fields can be retained in GDS and
+exported again. Use `vcf.metadata = TRUE` to request all available
+FORMAT fields. Use `markers.info` to choose the INFO fields needed
+downstream. The defaults can select fields based on the caller. Check
+exported sample and marker IDs as well as allele indices, phase,
+missingness, and the annotation definitions. After sample subsetting,
+original INFO values such as `AC`, `AN`, and `AF` can still describe the
+input panel. Recalculate them for the exported samples when needed.
 
 For VCF Zarr output,
 [`write_zarr()`](https://thierrygosselin.github.io/genometranslator/reference/write_zarr.md)
@@ -252,101 +256,104 @@ inadequate genotyping, population structure or linked-marker sampling.
 
 ## dartR.base: coordinate and annotation fidelity
 
-The supplied `dartR.base-main.zip` was inspected on 4 September 2026.
-The following findings apply to its `R/gl2gds.r`, `R/gl2vcf.r`,
-`R/gl.read.vcf.r` and `R/gl2plink.r` source files. They should be
-retested against later versions, rather than attributed to every dartR
-release.
+Updated for the CRAN release of **dartR.base 1.3.0** (18 November 2026).
+`gl.read.vcf()` can keep selected sequencing evidence in the R object.
+`gl2vcf()` creates a new VCF from hard genotype calls through PLINK 1.9.
+[dartR.base release
+notes](https://cran.r-project.org/web/packages/dartR.base/news/news.html)
 
-### Highest-priority findings
+### What the VCF reader and writer retain
 
-| Function | Reproduced behaviour | Consequence |
-|:---|:---|:---|
-| `gl2gds()` | Genotypes and marker IDs use the inverse sorting permutation, while coordinates use the sorted order. | Coordinates can be attached to the wrong markers. |
-| `gl2vcf()` | When all existing positions are below 1,000 and `snp.pos` is omitted, those positions become zero before the PLINK hand-off. | Valid positions near chromosome starts or on short scaffolds are lost. |
-| `gl.read.vcf()` | INFO values are assigned by position using the first record’s field names, rather than matched by key. | Reordering INFO entries can silently exchange annotation meanings. |
+| VCF information | `gl.read.vcf(parser = "vcfR")`, default | `gl.read.vcf(parser = "cpp")` | `gl2vcf()` output |
+|:---|:---|:---|:---|
+| Sample and variant IDs, coordinates, REF and ALT | Retained for imported records. Missing variant IDs can be generated from chromosome and position | Retained for imported SNPs | Marker IDs and positions come from the object. Alleles come from `loc.all`. PLINK can normalize chromosome labels and builds sample IDs from population and individual IDs |
+| `GT` and phase | GT is stored as ALT allele dosage. Phase is discarded | Diploid GT is stored as ALT allele dosage. Phase is discarded | Unphased `GT` calls for supported diploid biallelic SNPs |
+| `QUAL`, `FILTER`, and INFO | Stored as locus metrics. INFO keys are matched by name, subject to the caveat below | Same locus-metric parser | New PLINK header, missing `QUAL` and `FILTER`, and PLINK’s provisional-reference flag `PR`. Source annotations are omitted |
+| Sample `DP` | Mean over called genotypes with recorded depth, in `loc.metrics$rdepth` | No sample depth summary | Omitted |
+| `AD` or `BSDP` | With `read.counts = TRUE`, REF and ALT count matrices from `AD`, with a `BSDP` fallback for compatible SNPs | Omitted | Omitted |
+| `PL` or `GL` | In genotype mode with `likelihoods = TRUE`, three normalized Phred-scale matrices for `0/0`, `0/1`, and `1/1`, using `PL` or converting `GL` | Omitted | Omitted |
+| Other FORMAT fields, such as `GQ`, `FT`, and `PS` | Omitted | Omitted | Omitted |
+| Variant types | Includes biallelic indels as well as biallelic SNPs | Diploid biallelic single-base SNPs | SNP export using single-character allele labels |
 
-**GDS sorting example.** The actual exported SNPRelate GDS contained
-these marker-to-position assignments:
+Both evidence switches default to `FALSE`. The optional matrices are in
+`x@other$geno.metrics`. The reader can retain informative likelihoods
+for a missing GT call. Likelihood triplets with no information, such as
+`0,0,0`, become missing in the likelihood matrices. Site-level
+`INFO/DP`, when parsed, is separate from the mean computed from sample
+`FORMAT/DP`. INFO values are stored in a locus table. Their original VCF
+header definitions and types are discarded. [VCF reader
+source](https://github.com/cran/dartR.base/blob/1.3.0/R/gl.read.vcf.r) ·
+[Depth and likelihood
+source](https://github.com/cran/dartR.base/blob/1.3.0/R/utils.vcf.depth.r)
 
-| Marker | Input position | Exported position |
-|:-------|---------------:|------------------:|
-| m1     |            300 |               200 |
-| m2     |            100 |               300 |
-| m3     |            200 |               100 |
+The default parser reads the VCF into memory before any conversion to
+file-backed genotypes. The C++ route uses tidypopgen to read genotype
+data in blocks and can retain a file-backed genotype matrix with
+`fbm = TRUE`. The optional `vcfR` evidence matrices are held in memory.
+[C++ parser
+source](https://github.com/cran/dartR.base/blob/1.3.0/R/utils.vcf.cpp.r)
 
-The problem is not merely a different row order. The marker-coordinate
-associations changed. In this example, the sorted row indices are
-`2, 3, 1`, but applying [`order()`](https://rdrr.io/r/base/order.html)
-to those indices gives `3, 1, 2`, which the writer uses for the genotype
-matrix and marker IDs. Identity permutations and simple swaps can
-conceal this defect. Position-dependent analyses may consequently use
-incorrect genomic locations.
+``` r
 
-**VCF position example.** A `genlight` object with chromosome
-assignments and valid positions `300, 100, 200` was passed to `gl2vcf()`
-without `snp.pos`. The object handed to its PLINK writer had positions
-`0, 0, 0`. The code uses coordinate magnitude as a proxy for within-read
-rather than reference-genome coordinates; that distinction cannot safely
-be inferred from a 1,000-base threshold. This test stopped at the PLINK
-hand-off, not at a final VCF file.
-
-**VCF INFO example.** Executing the reader’s INFO-parsing block on these
-two records:
-
-``` text
-DP=10;AC=1
-AC=2;DP=20
+calls <- dartR.base::gl.read.vcf(
+  "study.vcf.gz", read.counts = TRUE, likelihoods = TRUE
+)
+names(calls@other$geno.metrics)
 ```
 
-produced `DP=2, AC=20` for the second record, instead of `DP=20, AC=2`.
-INFO entries are keyed annotations, not fixed-position columns; their
-interpretation must follow their keys and header definitions. See the
-[VCF specification](https://samtools.github.io/hts-specs/VCFv4.3.pdf).
-This reproduction exercised the parsing block separately, not a complete
-`vcfR`-to-dartR import.
+In a two-SNP round trip with dartR.base 1.3.0 and PLINK 1.9.2, positions
+100 and 200 and both REF/ALT pairs were retained, including at a SNP
+fixed for ALT. The exported chromosome changed from `chr1` to `1`,
+sample `b` became `pop1_b`, and its phased `1|0` call became `0/1`.
+PLINK wrote `GT` as the only FORMAT field and replaced the original site
+annotations with missing `QUAL` and `FILTER` and a `PR` flag. The two
+parsers agreed on the SNP dosages. The separate indel in the test input
+was imported by `vcfR` and skipped by the C++ parser.
 
-### PLINK scalar sex-code handling
+### Earlier audit findings revisited
 
-`gl2plink()` converts textual sex labels only when
-`length(sex.code) > 1`. The generated PED file therefore contained the
-literal default `unknown`; the same branch also leaves scalar `male` or
-`female` unconverted. A scalar assignment should be encoded consistently
-with vector assignments, using PLINK’s numeric convention: 1 for male, 2
-for female, and 0 for unknown. See the [PLINK file-format
-reference](https://www.cog-genomics.org/plink/1.9/formats#fam). The
-emitted text was checked; downstream PLINK treatment of these strings
-was not tested, so rejection or a particular sex assignment is not
-claimed.
+- **INFO order.** The September snapshot assigned values by position. In
+  1.3.0, the records `DP=10;AC=1` and `AC=2;DP=20` give the expected DP
+  values of 10 and 20. A separate limitation remains in both parsers. If
+  the first record’s `QUAL` or `INFO` is missing, the shared parser
+  drops INFO annotations from the whole import. [Shared INFO
+  parser](https://github.com/cran/dartR.base/blob/1.3.0/R/utils.vcf.cpp.r)
+- **VCF positions and alleles.** `gl2vcf()` uses explicitly named
+  `snp.pos` and `snp.chr` fields first, then the corresponding slots.
+  Valid positions below 1,000 are retained. The two PLINK passes set ALT
+  and REF from `loc.all`, including at SNPs fixed for ALT in the
+  exported sample. [VCF writer
+  source](https://github.com/cran/dartR.base/blob/1.3.0/R/gl2vcf.r)
+- **GDS sorting.** `gl2gds()` now applies the same sort order to
+  markers, coordinates, alleles, and genotype columns. It writes the
+  SNPRelate schema. Supply named coordinate metrics for mapped output
+  and check their types. A factor-typed position field can be exported
+  as factor codes. [GDS writer
+  source](https://github.com/cran/dartR.base/blob/1.3.0/R/gl2gds.r)
+- **PLINK sex codes.** `gl2plink()` now converts scalar labels,
+  including the default `unknown`, to the numeric sex codes used by
+  PLINK. [PLINK writer
+  source](https://github.com/cran/dartR.base/blob/1.3.0/R/gl2plink.r)
 
-### Scope and interpretation
-
-- GDS and PED files were generated from real `genlight` objects.
-  Console, path and datatype helpers were substituted for the isolated
-  writer tests; the relevant conversion and file-writing code was
-  unchanged.
-- The VCF writer was intercepted at its PLINK hand-off, and the VCF
-  reader’s INFO block was tested independently. Neither was an
-  end-to-end VCF round-trip test.
-- These are metadata-fidelity defects, not unavoidable losses imposed by
-  genlight, GDS, VCF or PLINK. They do not establish that all
-  conversions fail or that all downstream statistics change.
-- `gl2gds()` creates a SNPRelate GDS, not a SeqArray GDS. Sharing the
-  `.gds` extension does not make their schemas or supported annotations
-  identical; that distinction is a format limitation, not itself a bug.
+Before reusing an exported VCF, check IDs and chromosomes against the
+input. For example, PLINK’s VCF recode joins the family and individual
+IDs with an underscore. When the downstream workflow needs the source
+phase, read counts, likelihoods, or annotations, retain the original VCF
+and use an export path that carries those fields. [PLINK VCF recode
+documentation](https://www.cog-genomics.org/plink/1.9/data#recode)
 
 ## dartR.popgen: OutFLANK wrapper
 
-Reviewed on **5 September 2026**, using the supplied dartR.popgen 1.2.2
-source dated 23 March 2026 (archive revision
-`a4d19fe9d30498c17369200a24c5c3094c24aa2a`). The live `gl.outflank.r`
-matched that wrapper during review; the other helpers were checked in
-the archive. These findings are version-specific, not claims about all
-releases.
-
-**Important:** `gl.outflank()` calls embedded `utils.outflank` routines,
-not `OutFLANK::OutFLANK()`. Installing an updated OutFLANK package does
-not automatically update dartR’s embedded implementation.
+The September review used dartR.popgen 1.2.2. In CRAN **1.3.0** (18
+November 2026), `gl.outflank()` passes one dosage column per SNP to the
+embedded OutFLANK code and uses the dosage object’s marker IDs directly.
+It retains input locus order and represents all-missing loci with rows
+of missing statistics. The earlier wrapper used both allele columns
+during fitting, then deduplicated results using names truncated at the
+first period. [Release
+notes](https://cran.r-project.org/web/packages/dartR.popgen/news/news.html)
+· [Version 1.3.0
+wrapper](https://github.com/cran/dartR.popgen/blob/1.3.0/R/gl.outflank.r)
 
 ### Reproduced calculation problems
 
@@ -363,9 +370,10 @@ not automatically update dartR’s embedded implementation.
   freedom produces a nonfinite likelihood. This concerns fitting, not
   file conversion.
 
-These small examples reproduce the helper failures when run after
-sourcing the reviewed `utils.outflank.diploids.r` and
-`utils.outflank.likelihood.r` files into an isolated R environment:
+These three cases still reproduce with the 1.3.0 versions of the
+embedded `utils.outflank.diploids.r` and `utils.outflank.likelihood.r`
+helpers. They were exercised in isolation from the full fitting
+workflow.
 
 ``` r
 
@@ -380,27 +388,13 @@ negLLdfFstTrim(.1, 400, .1, .05, .2)
 # Reviewed source: nonfinite result from the gamma calculation.
 ```
 
-### Wrapper behavior and conditional risks
+### Interpreting the wrapper output
 
-- **Allele columns enter fitting before deduplication.** A biallelic
-  genind locus occupies two allele-count columns. The wrapper passes
-  both through fitting, then deduplicates the results by reconstructed
-  locus name. This was verified with real genind data and the supplied
-  wrapper, but with the downstream scan stubbed. Its effect on final
-  significance was not tested.
-- **Periods in original identifiers can cause collisions.** The wrapper
-  removes everything following the first period. If names such as
-  `scaf.1.A` and `scaf.2.A` reach that step, both become `scaf`. Some
-  importers sanitize periods first; this is a conditional hazard, not an
-  observed loss for every genlight input.
-- **Additional arguments are not forwarded.** The wrapper accepts `...`
-  but does not pass it to the embedded scan. Do not assume an extra
-  argument changes the underlying analysis.
-- **The index is not an outlier mask.** It is `!OutlierFlag`: TRUE means
-  not flagged as an outlier; untested NA flags remain NA. Automatic
-  all-NA filtering and later deduplication also mean users should match
-  locus names, not blindly apply a positional index to the original
-  dataset.
+The returned `index` is `!OutlierFlag`. Inspect `LocusName`, the outlier
+flag, and missing statistics together before using results to subset
+loci. Use the named parameters documented by the wrapper to set
+thresholds for the embedded scan. The wrapper accepts `...` but omits it
+from that call.
 
 ### What write_outflank does—and does not—address
 
@@ -412,18 +406,12 @@ statistics and audits explicitly requested exclusions. Its method is
 WC84 theta plus OutFLANK’s corresponding uncorrected components (Weir &
 Cockerham, 1984; Whitlock & Lotterhos, 2015).
 
-The writer **does not repair downstream OutFLANK fitting**, determine
-whether the null model fits a study, or establish selection. This review
-is not an end-to-end validation of dartR’s scan. qvalue was unavailable
-in the test environment, so wrapper conversion/postprocessing was
-isolated from fitting. Do not infer that ordinary-case results are all
-incorrect from these tests.
-
-Source files:
-[wrapper](https://github.com/green-striped-gecko/dartR.popgen/blob/a4d19fe9d30498c17369200a24c5c3094c24aa2a/R/gl.outflank.r),
-[diploid
-helpers](https://github.com/green-striped-gecko/dartR.popgen/blob/a4d19fe9d30498c17369200a24c5c3094c24aa2a/R/utils.outflank.diploids.r),
-[likelihood](https://github.com/green-striped-gecko/dartR.popgen/blob/a4d19fe9d30498c17369200a24c5c3094c24aa2a/R/utils.outflank.likelihood.r).
+The exported statistics are inputs to downstream fitting. Assess the
+fitted null model and the study design before interpreting outliers as
+evidence of selection. [Version 1.3.0 diploid
+helpers](https://github.com/cran/dartR.popgen/blob/1.3.0/R/utils.outflank.diploids.r)
+· [Version 1.3.0 likelihood
+source](https://github.com/cran/dartR.popgen/blob/1.3.0/R/utils.outflank.likelihood.r)
 
 ## Recommendation
 

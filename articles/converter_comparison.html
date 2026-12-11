@@ -58,7 +58,7 @@
                         <h4 data-toc-skip class="author">Thierry
 Gosselin</h4>
             
-            <h4 data-toc-skip class="date">2026-09-04</h4>
+            <h4 data-toc-skip class="date">2026-12-11</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/thierrygosselin/genometranslator/blob/main/vignettes/converter_comparison.Rmd" class="external-link"><code>vignettes/converter_comparison.Rmd</code></a></small>
       <div class="d-none name"><code>converter_comparison.Rmd</code></div>
@@ -211,11 +211,16 @@ while their meaning changes.</p>
 <h2 id="genometranslator-safeguards-and-limitations">genometranslator: safeguards and limitations<a class="anchor" aria-label="anchor" href="#genometranslator-safeguards-and-limitations"></a>
 </h2>
 <p>For supported VCF/GDS workflows, <code><a href="../reference/read_vcf.html">read_vcf()</a></code> and
-<code><a href="../reference/write_vcf.html">write_vcf()</a></code> use SeqArray. Imported INFO/FORMAT fields can
-be retained in GDS and exported again; request
-<code>vcf.metadata = TRUE</code> when all FORMAT annotations are needed.
-Inspect import options because caller-specific defaults may retain only
-a subset of fields.</p>
+<code><a href="../reference/write_vcf.html">write_vcf()</a></code> use SeqArray. Imported INFO and FORMAT fields
+can be retained in GDS and exported again. Use
+<code>vcf.metadata = TRUE</code> to request all available FORMAT fields.
+Use <code>markers.info</code> to choose the INFO fields needed
+downstream. The defaults can select fields based on the caller. Check
+exported sample and marker IDs as well as allele indices, phase,
+missingness, and the annotation definitions. After sample subsetting,
+original INFO values such as <code>AC</code>, <code>AN</code>, and
+<code>AF</code> can still describe the input panel. Recalculate them for
+the exported samples when needed.</p>
 <p>For VCF Zarr output, <code><a href="../reference/write_zarr.html">write_zarr()</a></code> delegates the
 VCF-to-Zarr encoding to the reference <code>vcf2zarr</code>
 implementation from <code>bio2zarr</code>. The package therefore does
@@ -396,152 +401,197 @@ sampling.</p>
 <div class="section level2">
 <h2 id="dartr-base-coordinate-and-annotation-fidelity">dartR.base: coordinate and annotation fidelity<a class="anchor" aria-label="anchor" href="#dartr-base-coordinate-and-annotation-fidelity"></a>
 </h2>
-<p>The supplied <code>dartR.base-main.zip</code> was inspected on 4
-September 2026. The following findings apply to its
-<code>R/gl2gds.r</code>, <code>R/gl2vcf.r</code>,
-<code>R/gl.read.vcf.r</code> and <code>R/gl2plink.r</code> source files.
-They should be retested against later versions, rather than attributed
-to every dartR release.</p>
+<p>Updated for the CRAN release of <strong>dartR.base 1.3.0</strong> (18
+November 2026). <code>gl.read.vcf()</code> can keep selected sequencing
+evidence in the R object. <code>gl2vcf()</code> creates a new VCF from
+hard genotype calls through PLINK 1.9. <a href="https://cran.r-project.org/web/packages/dartR.base/news/news.html" class="external-link">dartR.base
+release notes</a></p>
 <div class="section level3">
-<h3 id="highest-priority-findings">Highest-priority findings<a class="anchor" aria-label="anchor" href="#highest-priority-findings"></a>
+<h3 id="what-the-vcf-reader-and-writer-retain">What the VCF reader and writer retain<a class="anchor" aria-label="anchor" href="#what-the-vcf-reader-and-writer-retain"></a>
 </h3>
 <table class="table">
 <colgroup>
-<col width="33%">
-<col width="33%">
-<col width="33%">
+<col width="25%">
+<col width="25%">
+<col width="25%">
+<col width="25%">
 </colgroup>
 <thead><tr class="header">
-<th align="left">Function</th>
-<th align="left">Reproduced behaviour</th>
-<th align="left">Consequence</th>
+<th align="left">VCF information</th>
+<th align="left">
+<code>gl.read.vcf(parser = "vcfR")</code>, default</th>
+<th align="left"><code>gl.read.vcf(parser = "cpp")</code></th>
+<th align="left">
+<code>gl2vcf()</code> output</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td align="left"><code>gl2gds()</code></td>
-<td align="left">Genotypes and marker IDs use the inverse sorting
-permutation, while coordinates use the sorted order.</td>
-<td align="left">Coordinates can be attached to the wrong markers.</td>
+<td align="left">Sample and variant IDs, coordinates, REF and ALT</td>
+<td align="left">Retained for imported records. Missing variant IDs can
+be generated from chromosome and position</td>
+<td align="left">Retained for imported SNPs</td>
+<td align="left">Marker IDs and positions come from the object. Alleles
+come from <code>loc.all</code>. PLINK can normalize chromosome labels
+and builds sample IDs from population and individual IDs</td>
 </tr>
 <tr class="even">
-<td align="left"><code>gl2vcf()</code></td>
-<td align="left">When all existing positions are below 1,000 and
-<code>snp.pos</code> is omitted, those positions become zero before the
-PLINK hand-off.</td>
-<td align="left">Valid positions near chromosome starts or on short
-scaffolds are lost.</td>
+<td align="left">
+<code>GT</code> and phase</td>
+<td align="left">GT is stored as ALT allele dosage. Phase is
+discarded</td>
+<td align="left">Diploid GT is stored as ALT allele dosage. Phase is
+discarded</td>
+<td align="left">Unphased <code>GT</code> calls for supported diploid
+biallelic SNPs</td>
 </tr>
 <tr class="odd">
-<td align="left"><code>gl.read.vcf()</code></td>
-<td align="left">INFO values are assigned by position using the first
-record’s field names, rather than matched by key.</td>
-<td align="left">Reordering INFO entries can silently exchange
-annotation meanings.</td>
+<td align="left">
+<code>QUAL</code>, <code>FILTER</code>, and INFO</td>
+<td align="left">Stored as locus metrics. INFO keys are matched by name,
+subject to the caveat below</td>
+<td align="left">Same locus-metric parser</td>
+<td align="left">New PLINK header, missing <code>QUAL</code> and
+<code>FILTER</code>, and PLINK’s provisional-reference flag
+<code>PR</code>. Source annotations are omitted</td>
+</tr>
+<tr class="even">
+<td align="left">Sample <code>DP</code>
+</td>
+<td align="left">Mean over called genotypes with recorded depth, in
+<code>loc.metrics$rdepth</code>
+</td>
+<td align="left">No sample depth summary</td>
+<td align="left">Omitted</td>
+</tr>
+<tr class="odd">
+<td align="left">
+<code>AD</code> or <code>BSDP</code>
+</td>
+<td align="left">With <code>read.counts = TRUE</code>, REF and ALT count
+matrices from <code>AD</code>, with a <code>BSDP</code> fallback for
+compatible SNPs</td>
+<td align="left">Omitted</td>
+<td align="left">Omitted</td>
+</tr>
+<tr class="even">
+<td align="left">
+<code>PL</code> or <code>GL</code>
+</td>
+<td align="left">In genotype mode with <code>likelihoods = TRUE</code>,
+three normalized Phred-scale matrices for <code>0/0</code>,
+<code>0/1</code>, and <code>1/1</code>, using <code>PL</code> or
+converting <code>GL</code>
+</td>
+<td align="left">Omitted</td>
+<td align="left">Omitted</td>
+</tr>
+<tr class="odd">
+<td align="left">Other FORMAT fields, such as <code>GQ</code>,
+<code>FT</code>, and <code>PS</code>
+</td>
+<td align="left">Omitted</td>
+<td align="left">Omitted</td>
+<td align="left">Omitted</td>
+</tr>
+<tr class="even">
+<td align="left">Variant types</td>
+<td align="left">Includes biallelic indels as well as biallelic
+SNPs</td>
+<td align="left">Diploid biallelic single-base SNPs</td>
+<td align="left">SNP export using single-character allele labels</td>
 </tr>
 </tbody>
 </table>
-<p><strong>GDS sorting example.</strong> The actual exported SNPRelate
-GDS contained these marker-to-position assignments:</p>
-<table class="table">
-<thead><tr class="header">
-<th align="left">Marker</th>
-<th align="right">Input position</th>
-<th align="right">Exported position</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td align="left">m1</td>
-<td align="right">300</td>
-<td align="right">200</td>
-</tr>
-<tr class="even">
-<td align="left">m2</td>
-<td align="right">100</td>
-<td align="right">300</td>
-</tr>
-<tr class="odd">
-<td align="left">m3</td>
-<td align="right">200</td>
-<td align="right">100</td>
-</tr>
-</tbody>
-</table>
-<p>The problem is not merely a different row order. The
-marker-coordinate associations changed. In this example, the sorted row
-indices are <code>2, 3, 1</code>, but applying <code><a href="https://rdrr.io/r/base/order.html" class="external-link">order()</a></code> to
-those indices gives <code>3, 1, 2</code>, which the writer uses for the
-genotype matrix and marker IDs. Identity permutations and simple swaps
-can conceal this defect. Position-dependent analyses may consequently
-use incorrect genomic locations.</p>
-<p><strong>VCF position example.</strong> A <code>genlight</code> object
-with chromosome assignments and valid positions
-<code>300, 100, 200</code> was passed to <code>gl2vcf()</code> without
-<code>snp.pos</code>. The object handed to its PLINK writer had
-positions <code>0, 0, 0</code>. The code uses coordinate magnitude as a
-proxy for within-read rather than reference-genome coordinates; that
-distinction cannot safely be inferred from a 1,000-base threshold. This
-test stopped at the PLINK hand-off, not at a final VCF file.</p>
-<p><strong>VCF INFO example.</strong> Executing the reader’s
-INFO-parsing block on these two records:</p>
-<pre class="text"><code><span><span class="va">DP</span><span class="op">=</span><span class="fl">10</span>;<span class="va">AC</span><span class="op">=</span><span class="fl">1</span></span>
-<span><span class="va">AC</span><span class="op">=</span><span class="fl">2</span>;<span class="va">DP</span><span class="op">=</span><span class="fl">20</span></span></code></pre>
-<p>produced <code>DP=2, AC=20</code> for the second record, instead of
-<code>DP=20, AC=2</code>. INFO entries are keyed annotations, not
-fixed-position columns; their interpretation must follow their keys and
-header definitions. See the <a href="https://samtools.github.io/hts-specs/VCFv4.3.pdf" class="external-link">VCF
-specification</a>. This reproduction exercised the parsing block
-separately, not a complete <code>vcfR</code>-to-dartR import.</p>
+<p>Both evidence switches default to <code>FALSE</code>. The optional
+matrices are in <code>x@other$geno.metrics</code>. The reader can retain
+informative likelihoods for a missing GT call. Likelihood triplets with
+no information, such as <code>0,0,0</code>, become missing in the
+likelihood matrices. Site-level <code>INFO/DP</code>, when parsed, is
+separate from the mean computed from sample <code>FORMAT/DP</code>. INFO
+values are stored in a locus table. Their original VCF header
+definitions and types are discarded. <a href="https://github.com/cran/dartR.base/blob/1.3.0/R/gl.read.vcf.r" class="external-link">VCF
+reader source</a> · <a href="https://github.com/cran/dartR.base/blob/1.3.0/R/utils.vcf.depth.r" class="external-link">Depth
+and likelihood source</a></p>
+<p>The default parser reads the VCF into memory before any conversion to
+file-backed genotypes. The C++ route uses tidypopgen to read genotype
+data in blocks and can retain a file-backed genotype matrix with
+<code>fbm = TRUE</code>. The optional <code>vcfR</code> evidence
+matrices are held in memory. <a href="https://github.com/cran/dartR.base/blob/1.3.0/R/utils.vcf.cpp.r" class="external-link">C++
+parser source</a></p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">calls</span> <span class="op">&lt;-</span> <span class="fu">dartR.base</span><span class="fu">::</span><span class="fu">gl.read.vcf</span><span class="op">(</span></span>
+<span>  <span class="st">"study.vcf.gz"</span>, read.counts <span class="op">=</span> <span class="cn">TRUE</span>, likelihoods <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">calls</span><span class="op">@</span><span class="va">other</span><span class="op">$</span><span class="va">geno.metrics</span><span class="op">)</span></span></code></pre></div>
+<p>In a two-SNP round trip with dartR.base 1.3.0 and PLINK 1.9.2,
+positions 100 and 200 and both REF/ALT pairs were retained, including at
+a SNP fixed for ALT. The exported chromosome changed from
+<code>chr1</code> to <code>1</code>, sample <code>b</code> became
+<code>pop1_b</code>, and its phased <code>1|0</code> call became
+<code>0/1</code>. PLINK wrote <code>GT</code> as the only FORMAT field
+and replaced the original site annotations with missing
+<code>QUAL</code> and <code>FILTER</code> and a <code>PR</code> flag.
+The two parsers agreed on the SNP dosages. The separate indel in the
+test input was imported by <code>vcfR</code> and skipped by the C++
+parser.</p>
 </div>
 <div class="section level3">
-<h3 id="plink-scalar-sex-code-handling">PLINK scalar sex-code handling<a class="anchor" aria-label="anchor" href="#plink-scalar-sex-code-handling"></a>
-</h3>
-<p><code>gl2plink()</code> converts textual sex labels only when
-<code>length(sex.code) &gt; 1</code>. The generated PED file therefore
-contained the literal default <code>unknown</code>; the same branch also
-leaves scalar <code>male</code> or <code>female</code> unconverted. A
-scalar assignment should be encoded consistently with vector
-assignments, using PLINK’s numeric convention: 1 for male, 2 for female,
-and 0 for unknown. See the <a href="https://www.cog-genomics.org/plink/1.9/formats#fam" class="external-link">PLINK
-file-format reference</a>. The emitted text was checked; downstream
-PLINK treatment of these strings was not tested, so rejection or a
-particular sex assignment is not claimed.</p>
-</div>
-<div class="section level3">
-<h3 id="scope-and-interpretation">Scope and interpretation<a class="anchor" aria-label="anchor" href="#scope-and-interpretation"></a>
+<h3 id="earlier-audit-findings-revisited">Earlier audit findings revisited<a class="anchor" aria-label="anchor" href="#earlier-audit-findings-revisited"></a>
 </h3>
 <ul>
-<li>GDS and PED files were generated from real <code>genlight</code>
-objects. Console, path and datatype helpers were substituted for the
-isolated writer tests; the relevant conversion and file-writing code was
-unchanged.</li>
-<li>The VCF writer was intercepted at its PLINK hand-off, and the VCF
-reader’s INFO block was tested independently. Neither was an end-to-end
-VCF round-trip test.</li>
-<li>These are metadata-fidelity defects, not unavoidable losses imposed
-by genlight, GDS, VCF or PLINK. They do not establish that all
-conversions fail or that all downstream statistics change.</li>
 <li>
-<code>gl2gds()</code> creates a SNPRelate GDS, not a SeqArray GDS.
-Sharing the <code>.gds</code> extension does not make their schemas or
-supported annotations identical; that distinction is a format
-limitation, not itself a bug.</li>
+<strong>INFO order.</strong> The September snapshot assigned values
+by position. In 1.3.0, the records <code>DP=10;AC=1</code> and
+<code>AC=2;DP=20</code> give the expected DP values of 10 and 20. A
+separate limitation remains in both parsers. If the first record’s
+<code>QUAL</code> or <code>INFO</code> is missing, the shared parser
+drops INFO annotations from the whole import. <a href="https://github.com/cran/dartR.base/blob/1.3.0/R/utils.vcf.cpp.r" class="external-link">Shared
+INFO parser</a>
+</li>
+<li>
+<strong>VCF positions and alleles.</strong> <code>gl2vcf()</code>
+uses explicitly named <code>snp.pos</code> and <code>snp.chr</code>
+fields first, then the corresponding slots. Valid positions below 1,000
+are retained. The two PLINK passes set ALT and REF from
+<code>loc.all</code>, including at SNPs fixed for ALT in the exported
+sample. <a href="https://github.com/cran/dartR.base/blob/1.3.0/R/gl2vcf.r" class="external-link">VCF
+writer source</a>
+</li>
+<li>
+<strong>GDS sorting.</strong> <code>gl2gds()</code> now applies the
+same sort order to markers, coordinates, alleles, and genotype columns.
+It writes the SNPRelate schema. Supply named coordinate metrics for
+mapped output and check their types. A factor-typed position field can
+be exported as factor codes. <a href="https://github.com/cran/dartR.base/blob/1.3.0/R/gl2gds.r" class="external-link">GDS
+writer source</a>
+</li>
+<li>
+<strong>PLINK sex codes.</strong> <code>gl2plink()</code> now
+converts scalar labels, including the default <code>unknown</code>, to
+the numeric sex codes used by PLINK. <a href="https://github.com/cran/dartR.base/blob/1.3.0/R/gl2plink.r" class="external-link">PLINK
+writer source</a>
+</li>
 </ul>
+<p>Before reusing an exported VCF, check IDs and chromosomes against the
+input. For example, PLINK’s VCF recode joins the family and individual
+IDs with an underscore. When the downstream workflow needs the source
+phase, read counts, likelihoods, or annotations, retain the original VCF
+and use an export path that carries those fields. <a href="https://www.cog-genomics.org/plink/1.9/data#recode" class="external-link">PLINK VCF
+recode documentation</a></p>
 </div>
 </div>
 <div class="section level2">
 <h2 id="dartr-popgen-outflank-wrapper">dartR.popgen: OutFLANK wrapper<a class="anchor" aria-label="anchor" href="#dartr-popgen-outflank-wrapper"></a>
 </h2>
-<p>Reviewed on <strong>5 September 2026</strong>, using the supplied
-dartR.popgen 1.2.2 source dated 23 March 2026 (archive revision
-<code>a4d19fe9d30498c17369200a24c5c3094c24aa2a</code>). The live
-<code>gl.outflank.r</code> matched that wrapper during review; the other
-helpers were checked in the archive. These findings are
-version-specific, not claims about all releases.</p>
-<p><strong>Important:</strong> <code>gl.outflank()</code> calls embedded
-<code>utils.outflank</code> routines, not
-<code>OutFLANK::OutFLANK()</code>. Installing an updated OutFLANK
-package does not automatically update dartR’s embedded
-implementation.</p>
+<p>The September review used dartR.popgen 1.2.2. In CRAN
+<strong>1.3.0</strong> (18 November 2026), <code>gl.outflank()</code>
+passes one dosage column per SNP to the embedded OutFLANK code and uses
+the dosage object’s marker IDs directly. It retains input locus order
+and represents all-missing loci with rows of missing statistics. The
+earlier wrapper used both allele columns during fitting, then
+deduplicated results using names truncated at the first period. <a href="https://cran.r-project.org/web/packages/dartR.popgen/news/news.html" class="external-link">Release
+notes</a> · <a href="https://github.com/cran/dartR.popgen/blob/1.3.0/R/gl.outflank.r" class="external-link">Version
+1.3.0 wrapper</a></p>
 <div class="section level3">
 <h3 id="reproduced-calculation-problems">Reproduced calculation problems<a class="anchor" aria-label="anchor" href="#reproduced-calculation-problems"></a>
 </h3>
@@ -562,10 +612,10 @@ multiplies a probability by <code>gamma(df/2)</code>. The tested example
 at 400 degrees of freedom produces a nonfinite likelihood. This concerns
 fitting, not file conversion.</li>
 </ul>
-<p>These small examples reproduce the helper failures when run after
-sourcing the reviewed <code>utils.outflank.diploids.r</code> and
-<code>utils.outflank.likelihood.r</code> files into an isolated R
-environment:</p>
+<p>These three cases still reproduce with the 1.3.0 versions of the
+embedded <code>utils.outflank.diploids.r</code> and
+<code>utils.outflank.likelihood.r</code> helpers. They were exercised in
+isolation from the full fitting workflow.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Two populations, each with two individuals of each genotype.</span></span>
 <span><span class="fu">WC_FST_Diploids_2Alleles</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fl">2</span>, nrow <span class="op">=</span> <span class="fl">2</span>, ncol <span class="op">=</span> <span class="fl">3</span><span class="op">)</span><span class="op">)</span></span>
@@ -578,34 +628,13 @@ environment:</p>
 <span><span class="co"># Reviewed source: nonfinite result from the gamma calculation.</span></span></code></pre></div>
 </div>
 <div class="section level3">
-<h3 id="wrapper-behavior-and-conditional-risks">Wrapper behavior and conditional risks<a class="anchor" aria-label="anchor" href="#wrapper-behavior-and-conditional-risks"></a>
+<h3 id="interpreting-the-wrapper-output">Interpreting the wrapper output<a class="anchor" aria-label="anchor" href="#interpreting-the-wrapper-output"></a>
 </h3>
-<ul>
-<li>
-<strong>Allele columns enter fitting before deduplication.</strong>
-A biallelic genind locus occupies two allele-count columns. The wrapper
-passes both through fitting, then deduplicates the results by
-reconstructed locus name. This was verified with real genind data and
-the supplied wrapper, but with the downstream scan stubbed. Its effect
-on final significance was not tested.</li>
-<li>
-<strong>Periods in original identifiers can cause
-collisions.</strong> The wrapper removes everything following the first
-period. If names such as <code>scaf.1.A</code> and <code>scaf.2.A</code>
-reach that step, both become <code>scaf</code>. Some importers sanitize
-periods first; this is a conditional hazard, not an observed loss for
-every genlight input.</li>
-<li>
-<strong>Additional arguments are not forwarded.</strong> The wrapper
-accepts <code>...</code> but does not pass it to the embedded scan. Do
-not assume an extra argument changes the underlying analysis.</li>
-<li>
-<strong>The index is not an outlier mask.</strong> It is
-<code>!OutlierFlag</code>: TRUE means not flagged as an outlier;
-untested NA flags remain NA. Automatic all-NA filtering and later
-deduplication also mean users should match locus names, not blindly
-apply a positional index to the original dataset.</li>
-</ul>
+<p>The returned <code>index</code> is <code>!OutlierFlag</code>. Inspect
+<code>LocusName</code>, the outlier flag, and missing statistics
+together before using results to subset loci. Use the named parameters
+documented by the wrapper to set thresholds for the embedded scan. The
+wrapper accepts <code>...</code> but omits it from that call.</p>
 </div>
 <div class="section level3">
 <h3 id="what-write_outflank-doesand-does-notaddress">What write_outflank does—and does not—address<a class="anchor" aria-label="anchor" href="#what-write_outflank-doesand-does-notaddress"></a>
@@ -617,15 +646,11 @@ selected population. It retains valid equal-frequency statistics and
 audits explicitly requested exclusions. Its method is WC84 theta plus
 OutFLANK’s corresponding uncorrected components (Weir &amp; Cockerham,
 1984; Whitlock &amp; Lotterhos, 2015).</p>
-<p>The writer <strong>does not repair downstream OutFLANK
-fitting</strong>, determine whether the null model fits a study, or
-establish selection. This review is not an end-to-end validation of
-dartR’s scan. qvalue was unavailable in the test environment, so wrapper
-conversion/postprocessing was isolated from fitting. Do not infer that
-ordinary-case results are all incorrect from these tests.</p>
-<p>Source files: <a href="https://github.com/green-striped-gecko/dartR.popgen/blob/a4d19fe9d30498c17369200a24c5c3094c24aa2a/R/gl.outflank.r" class="external-link">wrapper</a>,
-<a href="https://github.com/green-striped-gecko/dartR.popgen/blob/a4d19fe9d30498c17369200a24c5c3094c24aa2a/R/utils.outflank.diploids.r" class="external-link">diploid
-helpers</a>, <a href="https://github.com/green-striped-gecko/dartR.popgen/blob/a4d19fe9d30498c17369200a24c5c3094c24aa2a/R/utils.outflank.likelihood.r" class="external-link">likelihood</a>.</p>
+<p>The exported statistics are inputs to downstream fitting. Assess the
+fitted null model and the study design before interpreting outliers as
+evidence of selection. <a href="https://github.com/cran/dartR.popgen/blob/1.3.0/R/utils.outflank.diploids.r" class="external-link">Version
+1.3.0 diploid helpers</a> · <a href="https://github.com/cran/dartR.popgen/blob/1.3.0/R/utils.outflank.likelihood.r" class="external-link">Version
+1.3.0 likelihood source</a></p>
 </div>
 </div>
 <div class="section level2">
