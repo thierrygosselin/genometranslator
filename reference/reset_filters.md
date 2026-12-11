@@ -26,7 +26,8 @@ reset_filters(
   filter.short.ld = FALSE,
   filter.long.ld = FALSE,
   filter.hwe = FALSE,
-  filter.whitelist = FALSE
+  filter.whitelist = FALSE,
+  filter.lists = FALSE
 )
 ```
 
@@ -115,6 +116,12 @@ reset_filters(
 - filter.whitelist:
 
   (logical, optional) Default: `filter.whitelist = FALSE`.
+
+- filter.lists:
+
+  Restore individuals and markers excluded by `radr::filter_lists()`.
+  All list-filter calls since the last reset are restored together.
+  Default: `FALSE`.
 
 ## See also
 

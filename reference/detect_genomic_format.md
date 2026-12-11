@@ -13,14 +13,14 @@ detect_genomic_format(data, guess = NULL)
 - data:
 
   15 options for input: VCFs (SNPs or Haplotypes, to make the vcf
-  population ready), plink (tped and bed), stacks haplotype file, genind
-  (library(adegenet)), genlight (library(adegenet)), gtypes
-  (library(strataG)), genepop, DArT, and a data frame in long/tidy or
-  wide format. To verify that radiator detect your file format use
-  `detect_genomic_format` (see example below). New addition to radiator:
-  the Apache Parquet columnar storage file format that will replace the
-  fst (Lightning Fast Serialiation) format. Documented in **Input
-  genomic datasets** of
+  population ready), PLINK 1 (bed, ped, and tped), PLINK 2 (pgen),
+  stacks haplotype file, genind (library(adegenet)), genlight
+  (library(adegenet)), gtypes (library(strataG)), genepop, DArT, and a
+  data frame in long/tidy or wide format. To verify that radiator detect
+  your file format use `detect_genomic_format` (see example below). New
+  addition to radiator: the Apache Parquet columnar storage file format
+  that will replace the fst (Lightning Fast Serialiation) format.
+  Documented in **Input genomic datasets** of
   [`tidy_genome`](https://thierrygosselin.github.io/genometranslator/reference/tidy_genome.md).
 
 - guess:
@@ -45,6 +45,12 @@ One of these file format:
 - plink.tped.file: for a plink tped file
 
 - plink.bed.file: for a plink bed file
+
+- plink.ped.file: for a plink ped file
+
+- plink.pgen.file: for a PLINK 2 pgen file
+
+- vcz.file: for a VCF Zarr store ending in .vcz or .zarr
 
 - genepop.file: for a genepop file
 

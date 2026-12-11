@@ -1,66 +1,70 @@
-# Write a structure file from a tidy data frame
+# Write STRUCTURE
 
-Write a structure file from a tidy data frame Used internally in
-[genometranslator](https://github.com/thierrygosselin/genometranslator)
-and [assigner](https://github.com/thierrygosselin/assigner) and might be
-of interest for users.
+Two rows per diploid sample, a locus header, sample label and numeric
+population. Set ONEROWPERIND=0, LABEL=1, POPDATA=1, MARKERNAMES=1 and
+MISSING=-9 in STRUCTURE. Allele codes are positive locus-specific
+labels.
 
 ## Usage
 
 ``` r
-write_structure(data, pop.levels = NULL, filename = NULL, ...)
+write_structure(
+  data,
+  pop.levels = NULL,
+  filename = NULL,
+  strata = NULL,
+  path.folder = getwd(),
+  chunk.size = 32L,
+  overwrite = FALSE,
+  verbose = TRUE
+)
 ```
 
 ## Arguments
 
 - data:
 
-  A tidy data frame object in the global environment or a tidy data
-  frame in wide or long format in the working directory. *How to get a
-  tidy data frame ?* Look into genometranslator
-  [`tidy_genome`](https://thierrygosselin.github.io/genometranslator/reference/tidy_genome.md).
+  Open SeqArray GDS or GDS path. Active whitelists are respected.
 
 - pop.levels:
 
-  (optional, string) This refers to the levels in a factor. In this
-  case, the id of the pop. Use this argument to have the pop ordered
-  your way instead of the default alphabetical or numerical order. e.g.
-  `pop.levels = c("QUE", "ONT", "ALB")` instead of the default
-  `pop.levels = c("ALB", "ONT", "QUE")`. White spaces in population
-  names are replaced by underscore. Default: `pop.levels = NULL`.
+  Population labels in the desired order.
 
 - filename:
 
-  (optional) The file name prefix for the structure file written to the
-  working directory. With default: `filename = NULL`, the date and time
-  is appended to `radiator_structure_`. Default: `filename = NULL`.
+  Optional output basename; use path.folder for the directory.
 
-- ...:
+- strata:
 
-  other parameters passed to the function.
+  Metadata table or TSV with INDIVIDUALS and STRATA.
+
+- path.folder:
+
+  Output directory.
+
+- chunk.size:
+
+  Number of samples per GDS read block.
+
+- overwrite:
+
+  Allow replacement of existing output files.
+
+- verbose:
+
+  Display progress messages.
 
 ## Value
 
-A structure file is saved to the working directory.
+Export paths and mappings, or the target object as described above.
 
-## Data filtering
+## Details
 
-This writer does not silently filter markers or individuals. It may
-validate requirements imposed by the destination format and stop with an
-informative error when the input is unsuitable. It is the user's
-responsibility to filter and quality-control the data appropriately for
-the intended analysis before generating the output. Use
-[radr](https://thierrygosselin.github.io/radr/) or another suitable
-workflow when filtering is required.
-
-## Dependencies
-
-Required package dependencies are declared in `DESCRIPTION` and are
-installed with genometranslator. Any additional dependency needed only
-for this format or option is identified in this help page. Use
-[`genometranslator_dependencies()`](https://thierrygosselin.github.io/genometranslator/reference/genometranslator_dependencies.md)
-to inspect the availability of core packages, optional packages, and
-external executables.
+GDS selections are restored, including on errors. Partial diploid calls
+are rejected by allele-based conversions. No implicit biological
+filtering or imputation is performed. Safe locus/sample IDs have mapping
+tables. In-memory matrices must fit in RAM; block reads limit temporary
+memory.
 
 ## References
 
@@ -71,3 +75,11 @@ America. 155: 945–959.
 ## Author
 
 Thierry Gosselin <thierrygosselin@icloud.com>
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+write_structure("study.gds", filename = "study")
+} # }
+```

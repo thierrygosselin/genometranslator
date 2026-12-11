@@ -1,4 +1,4 @@
-# Write a GDS object from a tidy data frame
+# Write a GDS file
 
 Write a Genomic Data Structure (GDS) file format
 [gdsfmt](https://github.com/zhengxwen/gdsfmt) and object of class
@@ -38,9 +38,9 @@ write_gds(
 - filename:
 
   (optional) The file name of the Genomic Data Structure (GDS) file.
-  radiator will append `.gds.rad` to the filename. If filename chosen is
-  already present in the working directory, the default
-  `radiator_datetime.gds.rad` is chosen. Default: `filename = NULL`.
+  genometranslator will append `.gds` to the filename. If filename
+  chosen is already present in the working directory, a timestamped
+  `.gds` filename is chosen. Default: `filename = NULL`.
 
 - open:
 

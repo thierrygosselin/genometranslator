@@ -1,66 +1,79 @@
-# Write a stockR dataset from a tidy data frame or GDS file or object.
+# Write stockR
 
-Write a stockR dataset (Fost et al. submitted). Used internally in
-[genometranslator](https://github.com/thierrygosselin/genometranslator)
-and might be of interest for users.
+Returns a loci-by-individuals ALT dosage matrix (0/1/2, NA missing),
+with grps and sample.grps attributes. Optional file output uses RDS.
 
 ## Usage
 
 ``` r
-write_stockr(data, filename = NULL, verbose = TRUE)
+write_stockr(
+  data,
+  filename = NULL,
+  verbose = TRUE,
+  strata = NULL,
+  path.folder = getwd(),
+  chunk.size = 32L,
+  overwrite = FALSE
+)
 ```
 
 ## Arguments
 
 - data:
 
-  A supported genomic file, object, or tidy genomic data frame. Default:
-  `data = NULL`.
+  Open SeqArray GDS or GDS path. Active whitelists are respected.
 
 - filename:
 
-  (optional) The stockr object is written in the working directory. The
-  file is written with `radiator_stockr_DATE@TIME.RData` and can be open
-  with readRDS. Default: `filename = NULL`.
+  Optional output basename; use path.folder for the directory.
 
 - verbose:
 
-  Logical indicating whether progress messages are emitted. Default:
-  `verbose = TRUE`.
+  Display progress messages.
+
+- strata:
+
+  Metadata table or TSV with INDIVIDUALS and STRATA.
+
+- path.folder:
+
+  Output directory.
+
+- chunk.size:
+
+  Number of samples per GDS read block.
+
+- overwrite:
+
+  Allow replacement of existing output files.
 
 ## Value
 
-The object generated is a matrix with dimension: MARKERS x INDIVIDUALS.
-The genotypes are coded like PLINK: 0, 1 or 2 alternate allele. 0:
-homozygote for the reference allele, 1: heterozygote, 2: homozygote for
-the alternate allele. Missing genotypes have NA. The object also as 2
-attributes. `attributes(data)$grps` with `STRATA/POP_ID` of the
-individuals and `attributes(data)$sample.grps` filled with
-`INDIVIDUALS`. Both attributes can be used inside *stockR*.
+Export paths and mappings, or the target object as described above.
 
-## Data filtering
+## Details
 
-This writer does not silently filter markers or individuals. It may
-validate requirements imposed by the destination format and stop with an
-informative error when the input is unsuitable. It is the user's
-responsibility to filter and quality-control the data appropriately for
-the intended analysis before generating the output. Use
-[radr](https://thierrygosselin.github.io/radr/) or another suitable
-workflow when filtering is required.
-
-## Dependencies
-
-Required package dependencies are declared in `DESCRIPTION` and are
-installed with genometranslator. Any additional dependency needed only
-for this format or option is identified in this help page. Use
-[`genometranslator_dependencies()`](https://thierrygosselin.github.io/genometranslator/reference/genometranslator_dependencies.md)
-to inspect the availability of core packages, optional packages, and
-external executables.
+GDS selections are restored, including on errors. Partial diploid calls
+are rejected by allele-based conversions. No implicit biological
+filtering or imputation is performed. Safe locus/sample IDs have mapping
+tables. In-memory matrices must fit in RAM; block reads limit temporary
+memory.
 
 ## References
 
-Foster et al. submitted
+Foster SD, Feutry P, Grewe PM, Berry O, Hui FKC, Davies CR. Reliably
+discriminating stock structure with genetic markers: Mixture models with
+robust and fast computation.
+[doi:10.1111/1755-0998.12920](https://doi.org/10.1111/1755-0998.12920) .
 
 ## Author
 
 Thierry Gosselin <thierrygosselin@icloud.com>
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+write_stockr("study.gds", filename = "study")
+} # }
+```

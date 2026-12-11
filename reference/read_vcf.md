@@ -1,4 +1,4 @@
-# Read VCF files and write a radiator GDS file
+# Read a VCF file
 
 Read a VCF file and convert it to a
 [SeqArray](https://github.com/zhengxwen/SeqArray) GDS object
@@ -20,6 +20,7 @@ read_vcf(
   vcf.stats = FALSE,
   parallel.core = parallel::detectCores() - 1,
   verbose = TRUE,
+  all.sites = NULL,
   ...
 )
 ```
@@ -39,10 +40,10 @@ read_vcf(
 
 - filename:
 
-  (optional, character) Base name of the GDS file to generate. Radiator
-  will append `.gds.rad` to the filename. If the chosen filename already
-  exists in `path.folder`, a timestamped default name is used instead.
-  Default: `filename = NULL`.
+  (optional, character) Base name of the GDS file to generate.
+  genometranslator will append `.gds` to the filename. If the chosen
+  filename already exists in `path.folder`, a timestamped default name
+  is used instead. Default: `filename = NULL`.
 
 - vcf.stats:
 
@@ -64,11 +65,26 @@ read_vcf(
   (logical, optional) When `TRUE`, the function prints progress messages
   and a summary. Default: `verbose = TRUE`.
 
+- all.sites:
+
+  NULL (default) detects invariant records automatically. TRUE declares
+  a site-level variant-and-invariant VCF; FALSE rejects invariant
+  records. This does not assert that every genomic base is callable.
+  Invariant records and missing genotypes are retained. The GDS stores
+  `vcf.site.content` metadata and a `SITE_TYPE` marker column. Counts
+  describe imported records, before optional filtering. ALT-bearing
+  records can still be monomorphic after sample selection. Existing
+  caller provenance is unchanged. gVCF reference blocks must be
+  converted to site-level VCF first. All-sites input requires
+  `filter.haplotype.format = FALSE`. For SFS work, do not subsequently
+  remove invariant sites or filter by MAF/MAC.
+
 ## Value
 
 A `SeqVarGDSClass` object (GDS) with a `/metadata` node containing
 per-marker and per-individual metadata and a record of all filters
-applied.
+applied. The identifier_dictionary and identifier_dictionary_file
+attributes point to the identifier audit produced during this import.
 
 ## Details
 
@@ -83,6 +99,12 @@ session with
 [`genometranslator::read_genome()`](https://thierrygosselin.github.io/genometranslator/reference/read_genome.md).
 So it's worth waiting.
 
+Sample, population, and marker identifiers that change during import are
+written to `genometranslator_dictionary_synonyms_YYYYMMDD@HHMM.tsv`. The
+long-form dictionary records the entity, source format, original
+identifier, standardized identifier, and reason. Unchanged identifiers
+are omitted.
+
 ## Dependencies
 
 Required package dependencies are declared in DESCRIPTION and installed
@@ -94,6 +116,25 @@ VCF import uses the declared Bioconductor packages SeqArray, gdsfmt, and
 Rsamtools. VCF preparation and indexing may also require the optional
 `bcftools` executable. See the installation section of the package
 README and check visibility with `Sys.which("bcftools")`.
+
+## Conversion safeguards
+
+Sample-bearing records must contain a leading GT field. Valid VCF
+records without GT are rejected before import: this genotype-GDS route
+cannot safely represent them. Retain the original file; add explicitly
+missing GT calls in a separate copy only with known sample ploidy, or
+call genotypes upstream. Chromosome names retain their prefixes and
+valid FORMAT cardinalities are preserved. Reimport affected older GDS
+files from the original VCF.
+
+## Future work
+
+TODO: add explicit support for blocked gVCF. This is not currently
+supported by this interface. Planned work includes caller-specific block
+handling, preservation of block boundaries and depth/quality summaries,
+and block-aware counting of eligible invariant bases for SFS export.
+Missing or uncovered positions must not be treated as reference calls.
+Expanding blocks cannot restore original per-base quality measurements.
 
 ## Provenance and structural variants
 
@@ -180,7 +221,7 @@ VCFtools. *Bioinformatics* 27:2156-2158.
 ## See also
 
 [`tidy_genome`](https://thierrygosselin.github.io/genometranslator/reference/tidy_genome.md),
-[`tidy_vcf`](https://thierrygosselin.github.io/genometranslator/reference/tidy_vcf.md)
+[`read_genome`](https://thierrygosselin.github.io/genometranslator/reference/read_genome.md)
 
 ## Author
 

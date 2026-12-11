@@ -19,8 +19,9 @@ vcf_strata(data, strata, filename = NULL)
 
   (optional) A tab delimited file at least 2 columns with header:
   `INDIVIDUALS` and `STRATA`. The `STRATA` and any other columns can be
-  any hierarchical grouping. To create a strata file see
-  [`individuals2strata`](https://thierrygosselin.github.io/genometranslator/reference/individuals2strata.md).
+  any hierarchical grouping. Supply a sample metadata table as described
+  in
+  [`read_strata()`](https://thierrygosselin.github.io/genometranslator/reference/read_strata.md).
 
 - filename:
 

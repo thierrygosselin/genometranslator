@@ -28,8 +28,8 @@ read_genome(
 
 - data:
 
-  A file in the working directory ending with .arrow.parquet or .gds, a
-  TSV or legacy RAD/FST file, or an existing wide/tidy genomic table.
+  A supported genomic file or object, including VCF Zarr stores ending
+  in .vcz or .zarr.
 
 - strata:
 
@@ -89,7 +89,8 @@ to inspect core packages, optional packages, and external executables.
 This dispatcher uses the dependencies documented by the selected
 format-specific `read_*()` function. Legacy FST/RAD files additionally
 require the optional CRAN package fst; VCF preparation may require the
-optional `bcftools` executable.
+optional `bcftools` executable. VCF Zarr input requires the optional
+`vcztools` executable.
 
 ## See also
 

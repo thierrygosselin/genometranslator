@@ -13,8 +13,7 @@ generate_strata(data, pop.id = FALSE)
 
 - data:
 
-  A tidy dataset object. Documented in
-  [`tidy_genome`](https://thierrygosselin.github.io/genometranslator/reference/tidy_genome.md).
+  A tidy data frame, or an open genometranslator GDS object.
 
 - pop.id:
 
@@ -26,9 +25,8 @@ generate_strata(data, pop.id = FALSE)
 
 [`read_strata`](https://thierrygosselin.github.io/genometranslator/reference/read_strata.md),
 [`summary_strata`](https://thierrygosselin.github.io/genometranslator/reference/summary_strata.md),
-[`individuals2strata`](https://thierrygosselin.github.io/genometranslator/reference/individuals2strata.md),
 [`change_pop_names`](https://thierrygosselin.github.io/genometranslator/reference/change_pop_names.md),
-[`join_strata`](https://thierrygosselin.github.io/genometranslator/reference/join_strata.md)
+[`update_gds_strata`](https://thierrygosselin.github.io/genometranslator/reference/update_gds_strata.md)
 
 ## Author
 

@@ -1,7 +1,7 @@
-# Reads PLINK tped and bed files
+# Read PLINK
 
-The function reads PLINK tped and bed files. radiator prefers the use of
-BED file. These files are converted to a connection SeqArray
+Read PLINK 1 BED/BIM/FAM, PED/MAP, or TPED/TFAM files and PLINK 2
+PGEN/PVAR/PSAM files. Inputs are converted to a connection SeqArray
 [SeqArray](https://github.com/zhengxwen/SeqArray) GDS object/file of
 class `SeqVarGDSClass` (Zheng et al. 2017). The Genomic Data Structure
 (GDS) file format is detailed in
@@ -17,6 +17,8 @@ and might be of interest for users.
 read_plink(
   data,
   filename = NULL,
+  strata = NULL,
+  plink.path = NULL,
   parallel.core = parallel::detectCores() - 1,
   verbose = TRUE,
   ...
@@ -27,22 +29,31 @@ read_plink(
 
 - data:
 
-  The PLINK file.
+  Path to the primary PLINK genotype file: `.pgen`, `.bed`, `.ped`, or
+  `.tped`. Companion files with the same prefix must be present.
 
-  - bi-allelic data only. For haplotypes use VCF.
+  - PLINK 2: `pgen/pvar/psam` (`pvar.zst` is accepted).
 
-  - `tped` file format: the corresponding `tfam` file must be in the
-    directory.
+  - PLINK 1 binary: `bed/bim/fam`.
 
-  - `bed` file format: IS THE PREFERRED format, the corresponding `fam`
-    and `bim` files must be in the directory.
+  - PLINK 1 text: `ped/map` or `tped/tfam`.
 
 - filename:
 
   (optional) The file name of the Genomic Data Structure (GDS) file.
-  radiator will append `.gds.rad` to the filename. If the filename
+  genometranslator will append `.gds` to the filename. If the filename
   chosen exists in the working directory, the default
   `radiator_datetime.gds` is chosen. Default: `filename = NULL`.
+
+- strata:
+
+  Optional sample metadata passed to the VCF/GDS importer for formats
+  normalized with PLINK 2.
+
+- plink.path:
+
+  Optional path to the PLINK 2 executable. With `NULL`, `plink2` and
+  then `plink` are searched on PATH.
 
 - parallel.core:
 
@@ -60,19 +71,17 @@ read_plink(
 
 ## Value
 
-For `tped` the function returns a list object with the non-modified
-`tped` and the strata corresponding to the `tfam`. With `bed`, the
-function returns a GDS object.
+A writable `SeqVarGDSClass` connection for every supported flavour.
+Changed sample, population, and marker identifiers are recorded in
+`genometranslator_dictionary_synonyms_YYYYMMDD@HHMM.tsv`; its rows and
+path are also available through the identifier_dictionary and
+identifier_dictionary_file attributes.
 
 ## Details
 
-Large PLINK files will require the use of BED plink format. Look below
-in the example for conversion with PLINK.
-
-Large PLINK bed files will take longer to import and transform in GDS,
-but after the file is generated, you can close your computer and come
-back to it a month later and it's now a matter of sec to open a
-connection!
+BED is imported directly with SeqArray. PGEN, PED, and TPED are
+converted to a temporary VCF with PLINK 2 and then imported to GDS. The
+temporary conversion files are removed after a successful import.
 
 ## Dependencies
 
@@ -82,8 +91,8 @@ with genometranslator. Run
 to inspect core packages, optional packages, and external executables.
 
 Binary BED input uses the declared Bioconductor dependencies SeqArray
-and gdsfmt. The external PLINK executable is not required to read or
-write the supported PLINK formats.
+and gdsfmt. PLINK 2 is required to normalize PGEN/PVAR/PSAM, PED/MAP,
+and TPED/TFAM input.
 
 ## References
 
@@ -97,7 +106,7 @@ doi:10.1086/519795
 
 ## See also
 
-[PLINK](https://www.cog-genomics.org/plink/1.9/)
+[PLINK 2 formats](https://www.cog-genomics.org/plink/2.0/formats)
 
 ## Author
 
@@ -107,8 +116,8 @@ Thierry Gosselin <thierrygosselin@icloud.com>
 
 ``` r
 if (FALSE) { # \dontrun{
-data <- genometranslator::read_plink(data = "my_plink_file.bed")
-# when conversion is required from TPED to BED, in Terminal:
-# plink --tfile my_plink_file --make-bed --allow-no-sex --allow-extra-chr --chr-set 95
+modern <- genometranslator::read_plink("study.pgen")
+admixture <- genometranslator::read_plink("study.bed")
+legacy <- genometranslator::read_plink("study.tped")
 } # }
 ```

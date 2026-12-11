@@ -1,8 +1,7 @@
-# Write data in rubias format
+# Write rubias
 
-Convert a supported genomic dataset to the diploid, two-column-per-locus
-data frame used by rubias. The first four columns are `sample_type`,
-`repunit`, `collection`, and `indiv`.
+Create the two-column-per-locus rubias tibble directly from active
+diploid GDS genotypes, optionally writing it and mapping tables to disk.
 
 ## Usage
 
@@ -11,8 +10,10 @@ write_rubias(
   data,
   strata = NULL,
   filename = NULL,
-  parallel.core = parallel::detectCores() - 1,
-  verbose = TRUE
+  verbose = TRUE,
+  path.folder = getwd(),
+  chunk.size = 32L,
+  overwrite = FALSE
 )
 ```
 
@@ -20,97 +21,84 @@ write_rubias(
 
 - data:
 
-  A GDS file or object, or another genomic object accepted by
-  [`read_genome()`](https://thierrygosselin.github.io/genometranslator/reference/read_genome.md).
+  An open SeqArray GDS object or a GDS filename.
 
 - strata:
 
-  Optional sample metadata accepted by
-  [`read_strata()`](https://thierrygosselin.github.io/genometranslator/reference/read_strata.md).
-  Supply `SAMPLE_TYPE`, `REPUNIT`, `COLLECTION`, and `INDIVIDUALS` for
-  full control. Lower-case rubias names are also accepted. When these
-  fields are absent, `STRATA` or `POP_ID` is used for both `repunit` and
-  `collection`, and all samples are treated as references. Default:
-  `strata = NULL`.
+  Metadata table or TSV. Use INDIVIDUALS and STRATA for an all-reference
+  dataset, or INDIVIDUALS, SAMPLE_TYPE, REPUNIT and COLLECTION.
+  Lowercase rubias names (indiv, sample_type, repunit, collection) also
+  work. NULL uses GDS metadata. Extra metadata samples are ignored;
+  every active sample must be covered exactly once.
 
 - filename:
 
-  Optional filename prefix. When supplied, the result is written as
-  `<filename>_rubias.tsv`; a timestamp is added rather than overwriting
-  an existing file. Default: `filename = NULL`.
-
-- parallel.core:
-
-  Number of workers available while importing or transforming supported
-  inputs. Retained for consistency with other writers. Default:
-  `parallel.core = parallel::detectCores() - 1`.
+  Optional output basename; NULL returns the table without files.
 
 - verbose:
 
-  Logical. Display progress messages. Default: `verbose = TRUE`.
+  Display progress messages.
+
+- path.folder:
+
+  Output directory.
+
+- chunk.size:
+
+  Maximum individuals read per genotype block.
+
+- overwrite:
+
+  Allow replacement of existing output files.
 
 ## Value
 
-A tibble compatible with rubias. When `filename` is supplied, the same
-table is also written as a tab-separated file.
+A rubias tibble. Attributes loci, alleles and files contain the mapping
+tables and any output paths. Genetic columns start at column 5.
 
 ## Details
 
-rubias requires one row per diploid individual and four leading
-character columns:
+The first columns are sample_type, repunit, collection and indiv.
+Reference collections must belong to exactly one reporting unit. Mixture
+repunit values must be NA, and collection identifies the mixture group.
+Incomplete explicit rubias metadata is rejected rather than replaced by
+all-reference defaults. GDS selections and whitelists are respected and
+selections restored after success or failure.
 
-- `sample_type` must be `"reference"` or `"mixture"`;
-
-- reference samples require non-missing `repunit` and `collection`;
-
-- mixture samples require `repunit = NA`, while `collection` identifies
-  the mixture sample, port, stratum, place, or time group;
-
-- `indiv` must uniquely identify every individual.
-
-Missing genotypes are written as two `NA` alleles. Partial diploid
-genotypes are rejected. Locus names cannot contain spaces because rubias
-uses adjacent columns to identify gene copies.
-
-This writer creates an input representation; it does not run the
-conditional GSI model and does not silently filter individuals or loci.
-Quality control, marker selection, reference design, and the distinction
-between reference and mixture samples remain the user's responsibility.
-
-## Dependencies
-
-The output schema follows the documented interface of
-[rubias](https://github.com/eriqande/rubias), developed by Eric C.
-Anderson and Ben Moran. Installing rubias is not required to create the
-table, but is required to analyse it. This implementation is
-independently written from the public input specification; no rubias
-source code is incorporated.
-
-Required package dependencies are declared in `DESCRIPTION` and are
-installed with genometranslator. Any additional dependency needed only
-for this format or option is identified in this help page. Use
-[`genometranslator_dependencies()`](https://thierrygosselin.github.io/genometranslator/reference/genometranslator_dependencies.md)
-to inspect the availability of core packages, optional packages, and
-external executables.
-
-## Data filtering
-
-This writer does not silently filter markers or individuals. It may
-validate requirements imposed by the destination format and stop with an
-informative error when the input is unsuitable. It is the user's
-responsibility to filter and quality-control the data appropriately for
-the intended analysis before generating the output. Use
-[radr](https://thierrygosselin.github.io/radr/) or another suitable
-workflow when filtering is required.
+Adjacent allele columns use safe L1/L1.2 names with an original-marker
+map. Allele labels start at one within each locus, including
+multiallelic loci. Missing diploid calls have two NA values. Partial
+calls are rejected. This exporter supports diploids only, not rubias's
+special haploid convention. Block reads reduce temporary memory, but the
+returned wide tibble must fit in memory. Export reference and mixture
+together before separating their rows to ensure identical locus columns
+and allele coding. The export does not perform stock identification,
+marker selection or quality filtering, and does not preserve phase,
+depth or genotype likelihoods. The legacy unused parallel.core argument
+has been removed.
 
 ## References
 
 Moran BM, Anderson EC (2019). Bayesian inference from the conditional
 genetic stock identification model. Canadian Journal of Fisheries and
-Aquatic Sciences, 76(4), 551-560.
+Aquatic Sciences 76:551-560.
 [doi:10.1139/cjfas-2018-0016](https://doi.org/10.1139/cjfas-2018-0016) .
 
 ## See also
 
-[rubias](https://github.com/eriqande/rubias),
+[Official rubias input
+documentation](https://eriqande.github.io/rubias/articles/rubias-overview.html),
 [`write_gsi_sim()`](https://thierrygosselin.github.io/genometranslator/reference/write_gsi_sim.md)
+
+## Author
+
+Thierry Gosselin <thierrygosselin@icloud.com>
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+x <- write_rubias("study.gds", strata = "samples.tsv", filename = "study")
+# rubias functions use gen_start_col = 5.
+} # }
+```

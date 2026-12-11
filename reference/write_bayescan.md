@@ -1,9 +1,10 @@
-# Write a [BayeScan](http://cmpg.unibe.ch/software/BayeScan/) file from a tidy data frame
+# Write BayeScan
 
-Write a [BayeScan](http://cmpg.unibe.ch/software/BayeScan/) file from a
-tidy data frame. The data is bi- or multi-allelic. Used internally in
-[genometranslator](https://github.com/thierrygosselin/genometranslator)
-and might be of interest for users.
+Convert genotypes stored in GDS into the population allele-count format
+required by BayeScan. The export preserves multiallelic loci, uses one
+common allele dictionary across populations, and writes dictionaries
+that map BayeScan's integer population and locus identifiers back to the
+GDS metadata.
 
 ## Usage
 
@@ -12,9 +13,11 @@ write_bayescan(
   data,
   pop.select = NULL,
   filename = NULL,
-  parallel.core = parallel::detectCores() - 1,
-  verbose = TRUE,
-  ...
+  strata = NULL,
+  path.folder = getwd(),
+  chunk.size = 32L,
+  overwrite = FALSE,
+  verbose = TRUE
 )
 ```
 
@@ -22,83 +25,114 @@ write_bayescan(
 
 - data:
 
-  A GDS file, open GDS object, tidy data frame object, or a tidy data
-  frame in wide or long format in the working directory. For GDS input,
-  individual metadata stored in the GDS supplies the `STRATA` column.
-  *How to get a tidy data frame ?* Look into genometranslator
-  [`tidy_genome`](https://thierrygosselin.github.io/genometranslator/reference/tidy_genome.md).
+  Open SeqArray GDS or GDS filename.
 
 - pop.select:
 
-  (optional, string) Selected list of populations for the analysis. e.g.
-  `pop.select = c("QUE", "ONT")` to select `QUE` and `ONT` population
-  samples (out of 20 pops). If `pop.labels` argument was used to rename
-  the strata column, use the new names with `pop.select`. Default:
-  `pop.select = NULL`.
+  Optional populations to retain.
 
 - filename:
 
-  (optional) The file name prefix for the bayescan file written to the
-  working directory. With default: `filename = NULL`, the date and time
-  is appended to `genometranslator_bayescan_`. Default:
-  `filename = NULL`.
+  Output basename.
 
-- parallel.core:
+- strata:
 
-  Number of workers available for parallel operations. Default:
-  `parallel.core = parallel::detectCores() - 1`.
+  Metadata table or TSV containing INDIVIDUALS and STRATA.
+
+- path.folder:
+
+  Output directory.
+
+- chunk.size:
+
+  Samples per read block.
+
+- overwrite:
+
+  Replace existing files.
 
 - verbose:
 
-  Logical indicating whether progress messages are emitted. Default:
-  `verbose = TRUE`.
+  Display progress messages.
 
 ## Value
 
-A bayescan file is written in the working directory.
+A list of files, pop.dictionary and markers.dictionary.
 
 ## Details
 
-BayeScan input should contain polymorphic markers represented in every
-selected stratum. Missingness, minor-allele thresholds, linkage
-disequilibrium, and other quality-control decisions should be addressed
-by the user before calling this writer. The function validates
-common-marker representation and polymorphism, but does not remove
-failing markers.
+**Export safeguards:**
 
-## Data filtering
+- Population membership is obtained from the GDS individual metadata or
+  the supplied `strata` table. At least two populations are required.
 
-This writer does not silently filter markers or individuals. It may
-validate requirements imposed by the destination format and stop with an
-informative error when the input is unsuitable. It is the user's
-responsibility to filter and quality-control the data appropriately for
-the intended analysis before generating the output. Use
-[radr](https://thierrygosselin.github.io/radr/) or another suitable
-workflow when filtering is required.
+- Every exported locus must be polymorphic and have called genotypes in
+  every selected population. Violations stop the export; loci are not
+  silently removed.
 
-## Dependencies
+- Missing diploid genotypes contribute no allele copies. Partial diploid
+  calls are rejected because they cannot be represented unambiguously as
+  population allele counts.
 
-Required package dependencies are declared in `DESCRIPTION` and are
-installed with genometranslator. Any additional dependency needed only
-for this format or option is identified in this help page. Use
-[`genometranslator_dependencies()`](https://thierrygosselin.github.io/genometranslator/reference/genometranslator_dependencies.md)
-to inspect the availability of core packages, optional packages, and
-external executables.
+- Alleles are counted as non-negative integers using a single allele
+  dictionary for every population. This prevents population-specific
+  allele ordering from changing the biological meaning of a count
+  column.
+
+- Population and marker dictionaries accompany the input file because
+  BayeScan replaces their original identifiers with consecutive
+  integers.
+
+- Existing GDS selections are restored when the export finishes.
+
+These checks are deliberately stricter than BayeScan 2.1's native input
+reader. The BayeScan reader assumes that population blocks are complete
+and that the declared allele classes and their ordering are consistent
+among populations; it does not comprehensively validate malformed,
+negative, or internally inconsistent allele counts. Creating the input
+with this function therefore reduces the risk of a malformed file being
+accepted or interpreted incorrectly. It does not establish that
+BayeScan's statistical model is appropriate for the study design.
+
+**Interpretation:** BayeScan is a legacy FST-outlier method based on a
+multinomial-Dirichlet population model. Hierarchical structure,
+isolation by distance, admixture, bottlenecks, uneven sampling, linked
+variants, and other departures from its model can affect power or
+produce false candidates. Dense linked SNPs should not be interpreted as
+independent confirmation of selection. BayeScan should be used as a
+complementary sensitivity analysis, with important candidates compared
+against structure-aware, environmental-association, haplotype-aware, or
+simulation-based approaches appropriate to the study.
 
 ## References
 
-Foll, M and OE Gaggiotti (2008) A genome scan method to identify
-selected loci appropriate for both dominant and codominant markers: A
-Bayesian perspective. Genetics 180: 977-993
+Foll M, Gaggiotti O (2008). A genome-scan method to identify selected
+loci appropriate for both dominant and codominant markers: a Bayesian
+perspective. Genetics 180:977-993.
+[doi:10.1534/genetics.108.092221](https://doi.org/10.1534/genetics.108.092221)
 
-Foll M, Fischer MC, Heckel G and L Excoffier (2010) Estimating
-population structure from AFLP amplification intensity. Molecular
-Ecology 19: 4638-4647
+Lotterhos KE, Whitlock MC (2014). Evaluation of demographic history and
+neutral parameterization on the performance of FST outlier tests.
+Molecular Ecology 23:2178-2192.
+[doi:10.1111/mec.12725](https://doi.org/10.1111/mec.12725)
 
-Fischer MC, Foll M, Excoffier L and G Heckel (2011) Enhanced AFLP genome
-scans detect local adaptation in high-altitude populations of a small
-rodent (Microtus arvalis). Molecular Ecology 20: 1450-1462
+de Villemereuil P, Frichot E, Bazin E, Francois O, Gaggiotti OE (2014).
+Genome scan methods against more complex models: when and how much
+should we trust them? Molecular Ecology 23:2006-2019.
+[doi:10.1111/mec.12705](https://doi.org/10.1111/mec.12705)
+
+## See also
+
+[BayeScan format specification](https://github.com/mfoll/BayeScan)
 
 ## Author
 
 Thierry Gosselin <thierrygosselin@icloud.com>
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+write_bayescan("study.gds", strata = "samples.tsv", filename = "study")
+} # }
+```

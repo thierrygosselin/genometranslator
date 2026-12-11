@@ -1,6 +1,9 @@
-# Write a plink tped/tfam file from a tidy data frame
+# Write PLINK
 
-Write a plink file from a tidy data frame. Used internally in
+Export genomic data to PLINK 2 PGEN/PVAR/PSAM or PLINK 1 BED/BIM/FAM,
+PED/MAP, or TPED/TFAM. The active data are first represented as VCF and
+the official PLINK 2 engine creates the requested fileset. Used
+internally in
 [genometranslator](https://github.com/thierrygosselin/genometranslator)
 and [assigner](https://github.com/thierrygosselin/assigner) and might be
 of interest for users.
@@ -8,7 +11,16 @@ of interest for users.
 ## Usage
 
 ``` r
-write_plink(data, filename = NULL)
+write_plink(
+  data,
+  filename = NULL,
+  format = c("pgen", "bed", "ped", "tped"),
+  path.folder = getwd(),
+  plink.path = NULL,
+  plink.args = character(),
+  overwrite = FALSE,
+  verbose = TRUE
+)
 ```
 
 ## Arguments
@@ -22,9 +34,47 @@ write_plink(data, filename = NULL)
 
 - filename:
 
-  (optional) The file name prefix for tped/tfam files written to the
-  working directory. With default: `filename = NULL`, the date and time
-  is appended to `radiator_plink_`. Default: `filename = NULL`.
+  Output prefix without a PLINK extension. With `NULL`, a timestamped
+  prefix is created in `path.folder`.
+
+- format:
+
+  Output flavour: `"pgen"` (PGEN/PVAR/PSAM), `"bed"` (BED/BIM/FAM),
+  `"ped"` (PED/MAP), or `"tped"` (TPED/TFAM). Default: `"pgen"`.
+
+- path.folder:
+
+  Output directory. Default: current working directory.
+
+- plink.path:
+
+  Optional path to PLINK 2. With `NULL`, executable names `plink2` and
+  then `plink` are searched on PATH.
+
+- plink.args:
+
+  Additional PLINK 2 command-line arguments. These are appended before
+  `--out`; use only documented PLINK 2 flags.
+
+- overwrite:
+
+  Logical. Permit replacement of an existing fileset. Default: `FALSE`.
+
+- verbose:
+
+  Logical. Print PLINK 2 progress. Default: `TRUE`.
+
+## Value
+
+Invisibly, the paths of every file in the generated PLINK fileset.
+
+## Details
+
+PGEN is the recommended general PLINK output. BED is useful for
+ADMIXTURE and other software that expects PLINK 1 binary input. PED and
+TPED are uncompressed legacy exchange formats. BED, PED, and TPED
+workflows should normally use filtered biallelic markers; this function
+does not silently remove unsuitable variants.
 
 ## Data filtering
 
@@ -55,3 +105,19 @@ doi:10.1086/519795
 ## Author
 
 Thierry Gosselin <thierrygosselin@icloud.com>
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+# Modern PLINK 2 files
+genometranslator::write_plink(genome, "study", format = "pgen")
+
+# PLINK 1 binary files for ADMIXTURE and legacy pipelines
+genometranslator::write_plink(genome, "study_admixture", format = "bed")
+
+# Text-based legacy exports
+genometranslator::write_plink(genome, "study", format = "ped")
+genometranslator::write_plink(genome, "study", format = "tped")
+} # }
+```

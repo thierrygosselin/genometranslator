@@ -27,7 +27,7 @@ detect_biallelic_markers(
   [`tidy_genome`](https://thierrygosselin.github.io/genometranslator/reference/tidy_genome.md),
   [`read_vcf`](https://thierrygosselin.github.io/genometranslator/reference/read_vcf.md)
   or
-  [`tidy_vcf`](https://thierrygosselin.github.io/genometranslator/reference/tidy_vcf.md).
+  [`read_vcf`](https://thierrygosselin.github.io/genometranslator/reference/read_vcf.md).
 
 - verbose:
 

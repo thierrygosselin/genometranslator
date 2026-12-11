@@ -1,70 +1,106 @@
-# Write an arlequin file from a tidy data frame
+# Write an Arlequin file
 
-Write a arlequin file from a tidy data frame. Used internally in
-[genometranslator](https://github.com/thierrygosselin/genometranslator)
-and [assigner](https://github.com/thierrygosselin/assigner) and might be
-of interest for users.
+Export active diploid GDS genotypes as an Arlequin project, with sample,
+population, and allele-code mapping tables.
 
 ## Usage
 
 ``` r
-write_arlequin(data, pop.levels = NULL, filename = NULL, ...)
+write_arlequin(
+  data,
+  pop.levels = NULL,
+  filename = NULL,
+  strata = NULL,
+  group.column = "STRATA",
+  path.folder = getwd(),
+  chunk.size = 32L,
+  overwrite = FALSE,
+  verbose = TRUE
+)
 ```
 
 ## Arguments
 
 - data:
 
-  A tidy data frame object in the global environment or a tidy data
-  frame in wide or long format in the working directory. *How to get a
-  tidy data frame ?* Look into genometranslator
-  [`tidy_genome`](https://thierrygosselin.github.io/genometranslator/reference/tidy_genome.md).
+  A GDS filepath or open `SeqVarGDSClass` connection.
 
 - pop.levels:
 
-  (optional, string) A character string with your populations ordered.
-  Default: `pop.levels = NULL`.
+  Complete population order; never a population filter.
 
 - filename:
 
-  (optional) The file name prefix for the arlequin file written to the
-  working directory. With default: `filename = NULL`, the filename
-  generated follow this `radiator_arlequin_DATE@TIME.csv`. Default:
-  `filename = NULL`.
+  Output basename, optionally ending in `.arp`.
 
-- ...:
+- strata:
 
-  other parameters passed to the function.
+  Sample metadata data frame or TSV file. NULL uses GDS metadata. Must
+  cover every active sample, with unique `INDIVIDUALS` identifiers.
+
+- group.column:
+
+  Population column in sample metadata.
+
+- path.folder:
+
+  Output directory.
+
+- chunk.size:
+
+  Number of individuals read per block.
+
+- overwrite:
+
+  Replace existing output files.
+
+- verbose:
+
+  Display messages, wrapped to 80 columns.
 
 ## Value
 
-An arlequin file is saved to the working directory.
+Invisibly, a list of output paths, sample/population maps, and exported
+variant IDs. The input GDS is not modified.
 
-## Data filtering
+## Details
 
-This writer does not silently filter markers or individuals. It may
-validate requirements imposed by the destination format and stop with an
-informative error when the input is unsuitable. It is the user's
-responsibility to filter and quality-control the data appropriately for
-the intended analysis before generating the output. Use
-[radr](https://thierrygosselin.github.io/radr/) or another suitable
-workflow when filtering is required.
+Writes diploid `STANDARD` data with unknown gametic phase. Individuals
+have frequency one and two allele rows. Missing alleles are `?`,
+matching the profile declaration. Each biallelic or multiallelic record
+is one locus, with REF coded 1 and successive ALTs coded 2, 3, etc.
+Original sequences are recorded in the allele map. Phase is not
+exported. Haploid, polyploid, and presence/absence data are not
+supported.
 
-## Dependencies
-
-Required package dependencies are declared in `DESCRIPTION` and are
-installed with genometranslator. Any additional dependency needed only
-for this format or option is identified in this help page. Use
-[`genometranslator_dependencies()`](https://thierrygosselin.github.io/genometranslator/reference/genometranslator_dependencies.md)
-to inspect the availability of core packages, optional packages, and
-external executables.
+Exports the intersection of active selections and metadata whitelists.
+Temporary selections are restored on success or error. Filepaths are
+opened read-only and closed; caller-owned connections remain open. Safe
+identifiers replace sample/population names in the project; mapping
+tables retain the original names. The Structure section puts all
+populations in one group, without inferring a biological hierarchy.
 
 ## References
 
-Excoffier, L.G. Laval, and S. Schneider (2005) Arlequin ver. 3.0: An
-integrated software package for population genetics data analysis.
-Evolutionary Bioinformatics Online 1:47-50.
+Excoffier, L., Laval, G., and Schneider, S. (2005). Arlequin ver. 3.0:
+An integrated software package for population genetics data analysis.
+Evolutionary Bioinformatics Online, 1, 47-50.
+
+Official Arlequin format specification (sections 4 and 5):
+<https://cmpg.unibe.ch/software/arlequin3522/man/Arlequin35.pdf>
 
 ## Author
 
 Thierry Gosselin <thierrygosselin@icloud.com>
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+export <- genometranslator::write_arlequin(
+  "study.gds", strata = "samples.tsv", filename = "study",
+  path.folder = "exports"
+)
+export$files
+} # }
+```

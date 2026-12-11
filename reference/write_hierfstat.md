@@ -1,62 +1,71 @@
-# Write a hierfstat file from a tidy data frame
+# Write FSTAT
 
-Write a hierfstat file from a tidy data frame. Used internally in
-[genometranslator](https://github.com/thierrygosselin/genometranslator)
-and [assigner](https://github.com/thierrygosselin/assigner) and might be
-of interest for users.
+Write an FSTAT text file and return a hierfstat-style data frame. Allele
+width follows the dictionary (one to three digits), rather than assuming
+single-digit alleles.
 
 ## Usage
 
 ``` r
-write_hierfstat(data, filename = NULL)
+write_hierfstat(
+  data,
+  filename = NULL,
+  strata = NULL,
+  path.folder = getwd(),
+  chunk.size = 32L,
+  overwrite = FALSE,
+  verbose = TRUE
+)
 ```
 
 ## Arguments
 
 - data:
 
-  A tidy data frame object in the global environment or a tidy data
-  frame in wide or long format in the working directory. *How to get a
-  tidy data frame ?* Look into genometranslator
-  [`tidy_genome`](https://thierrygosselin.github.io/genometranslator/reference/tidy_genome.md).
+  Open SeqArray GDS or GDS filename.
 
 - filename:
 
-  (optional) The file name prefix for the hierfstat file written to the
-  working directory. With default: `filename = NULL`, the date and time
-  is appended to `radiator_hierfstat_`. Default: `filename = NULL`.
+  Output basename.
+
+- strata:
+
+  Optional metadata table or TSV with INDIVIDUALS and STRATA.
+
+- path.folder:
+
+  Output directory.
+
+- chunk.size:
+
+  Number of samples per GDS read block.
+
+- overwrite:
+
+  Replace existing output files.
+
+- verbose:
+
+  Display progress messages.
 
 ## Value
 
-A hierfstat file is saved to the working directory.
+The target object with export.files and locus mapping attributes.
 
-## Data filtering
+## Details
 
-This writer does not silently filter markers or individuals. It may
-validate requirements imposed by the destination format and stop with an
-informative error when the input is unsuitable. It is the user's
-responsibility to filter and quality-control the data appropriately for
-the intended analysis before generating the output. Use
-[radr](https://thierrygosselin.github.io/radr/) or another suitable
-workflow when filtering is required.
-
-## Dependencies
-
-Required package dependencies are declared in `DESCRIPTION` and are
-installed with genometranslator. Any additional dependency needed only
-for this format or option is identified in this help page. Use
-[`genometranslator_dependencies()`](https://thierrygosselin.github.io/genometranslator/reference/genometranslator_dependencies.md)
-to inspect the availability of core packages, optional packages, and
-external executables.
-
-## References
-
-Goudet, J. (1995) FSTAT (Version 1.2): A computer program to calculate
-F- statistics. Journal of Heredity, 86, 485-486.
-
-Goudet, J. (2005) hierfstat, a package for r to compute and test
-hierarchical F-statistics. Molecular Ecology Notes, 5, 184-186.
+Uses active GDS whitelists and restores selections on exit. No implicit
+filtering or imputation. Partial missing calls are rejected. In-memory
+objects must fit in RAM. Numeric alleles are labels, not repeat sizes.
 
 ## Author
 
 Thierry Gosselin <thierrygosselin@icloud.com>
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+write_hierfstat("study.gds", strata = "samples.tsv")
+} # }
+```

@@ -41,9 +41,10 @@ write_genome(
 - output:
 
   Optional output format. Supported values include `gds`, `genepop`,
-  `fstat`, `genind`, `genlight`, `gtypes`, `plink`, `vcf`, and the other
-  formats having a corresponding package `write_*()` function. Default:
-  `output = NULL`.
+  `fstat`, `genind`, `genlight`, `gtypes`, `plink`, `pgen`, `bed`,
+  `ped`, `tped`, `vcf`, `zarr`, and the other formats having a
+  corresponding package `write_*()` function. `plink` defaults to PLINK
+  2 PGEN output. Default: `output = NULL`.
 
 - filename:
 

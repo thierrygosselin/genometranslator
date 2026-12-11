@@ -1,8 +1,9 @@
 # Check genometranslator dependencies
 
 Reports required and optional R packages and checks whether the optional
-`bcftools` executable is available. This function is intentionally
-diagnostic: it does not modify the R library or a Conda environment.
+`bcftools`, `plink2`, `vcf2zarr`, and `vcztools` executables are
+available. This function is intentionally diagnostic: it does not modify
+the R library or a Conda environment.
 
 ## Usage
 

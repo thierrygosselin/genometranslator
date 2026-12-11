@@ -1,9 +1,8 @@
-# Read a genlight object into a tidy data frame and/or GDS object/file
+# Read a genlight object
 
-Read a genlight object into a tidy data frame and/or GDS object/file.
-Used internally in
-[genometranslator](https://github.com/thierrygosselin/genometranslator)
-and might be of interest for users.
+Import an adegenet `genlight` object, standardize its sample and marker
+metadata, and optionally produce tidy genomic data or a GDS
+representation.
 
 ## Usage
 
@@ -14,7 +13,7 @@ read_genlight(
   gds = TRUE,
   write = FALSE,
   verbose = FALSE,
-  parallel.core = parallel::detectCores() - 1
+  parallel.core = 1L
 )
 ```
 
@@ -31,13 +30,12 @@ read_genlight(
 
 - gds:
 
-  (optional, logical) To write a radiator gds object. Default:
+  Logical. Generate a genometranslator GDS representation. Default:
   `gds = TRUE`.
 
 - write:
 
-  (optional, logical) To write in the working directory the tidy data.
-  The file is written with `radiator_genlight_DATE@TIME.rad`. Default:
+  Logical. Save the tidy table as a uniquely named RDS file. Default:
   `write = FALSE`.
 
 - verbose:
@@ -47,26 +45,33 @@ read_genlight(
 
 - parallel.core:
 
-  Number of workers available for parallel operations. Default:
-  `parallel.core = parallel::detectCores() - 1`.
+  Positive integer retained for reader-call compatibility; this
+  conversion is serial.
+
+## Value
+
+With `tidy = TRUE`, a tidy tibble. With `tidy = FALSE, gds = TRUE`, the
+generated GDS result. With both options false, the original `genlight`
+object. tidy=TRUE takes precedence without creating a GDS as a side
+effect.
 
 ## Details
 
-A string of the same dimension is generated when genlight:
+Missing marker fields are generated when necessary:
 
 1.  `is.null(genlight@pop)`: pop will be integrated in the tidy dataset.
 
-2.  `is.null(data@chromosome)`: CHROM1 will be integrated in the tidy
-    dataset.
+2.  `is.null(data@chromosome)`: `DENOVO` is used in the tidy dataset.
 
-3.  `is.null(data@loc.names)`: LOCUS1 to `ncol(genlight)` will be
-    integrated in the tidy dataset.
+3.  `is.null(data@loc.names)`: L1 to `ncol(genlight)` will be integrated
+    in the tidy dataset.
 
 4.  `is.null(data@position)`: an integer string of length =
     `ncol(genlight)` will be integrated in the tidy dataset.
 
-**Note: that if all CHROM, LOCUS and POS is missing the function will be
-terminated**
+Generated fields preserve a unique marker identifier but do not create
+reference-genome coordinates. When `loc.all` is unavailable, symbolic
+`REF = "0"` and `ALT = "1"` labels preserve the dosage orientation.
 
 ## Dependencies
 
@@ -77,6 +82,13 @@ to inspect core packages, optional packages, and external executables.
 
 Reading and writing `genlight` objects requires the optional CRAN
 package [adegenet](https://cran.r-project.org/package=adegenet).
+
+Required package dependencies are declared in `DESCRIPTION` and are
+installed with genometranslator. Any additional dependency needed only
+for this format or option is identified in this help page. Use
+[`genometranslator_dependencies()`](https://thierrygosselin.github.io/genometranslator/reference/genometranslator_dependencies.md)
+to inspect the availability of core packages, optional packages, and
+external executables.
 
 ## References
 
@@ -89,3 +101,14 @@ genome-wide SNP data. Bioinformatics, 27, 3070-3071.
 ## Author
 
 Thierry Gosselin <thierrygosselin@icloud.com>
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+if (requireNamespace("adegenet", quietly = TRUE)) {
+  x <- readRDS("genotypes.genlight.rds")
+  genotypes <- genometranslator::read_genlight(x, gds = FALSE)
+}
+} # }
+```

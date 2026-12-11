@@ -1,21 +1,12 @@
-# Write a [pcadapt](https://github.com/bcm-uga/pcadapt) file from a tidy data frame
+# Write pcadapt
 
-Write a [pcadapt](https://github.com/bcm-uga/pcadapt) file from a tidy
-data frame. The data is biallelic. Used internally in
-[genometranslator](https://github.com/thierrygosselin/genometranslator)
-and might be of interest for users.
-
-Prepare an appropriately filtered biallelic dataset before export.
-Consider missingness, minor-allele frequency, linkage disequilibrium,
-and the sampling design intended for the pcadapt analysis.
-
-pcadapt candidates should be interpreted as loci unusually associated
-with inferred population structure, not as confirmed targets of
-selection. Use false-discovery-rate control on the p-values produced by
-pcadapt, for example with the Bioconductor qvalue package, and state the
-chosen q-value threshold. A threshold of 0.05 is common for candidate
-discovery; 0.01 is a more conservative option when false positives are
-costly.
+Prepare diploid biallelic genotypes for a pcadapt genome scan,
+preserving sample and marker order and writing identifier dictionaries.
+The supported pcadapt text format contains one locus per row and one
+sample per column, with ALT-copy counts of 0, 1, or 2 and 9 for missing
+genotypes. Import this file with
+`pcadapt::read.pcadapt(type = "pcadapt", type.out = "bed")` to create
+the compact BED input used by pcadapt 4.
 
 ## Usage
 
@@ -24,7 +15,11 @@ write_pcadapt(
   data,
   pop.select = NULL,
   filename = NULL,
-  parallel.core = parallel::detectCores() - 1
+  strata = NULL,
+  path.folder = getwd(),
+  chunk.size = 32L,
+  overwrite = FALSE,
+  verbose = TRUE
 )
 ```
 
@@ -32,107 +27,85 @@ write_pcadapt(
 
 - data:
 
-  A tidy data frame object in the global environment or a tidy data
-  frame in wide or long format in the working directory. *How to get a
-  tidy data frame ?* Look into genometranslator
-  [`tidy_genome`](https://thierrygosselin.github.io/genometranslator/reference/tidy_genome.md).
+  Open SeqArray GDS or GDS path. Active whitelists are respected.
 
 - pop.select:
 
-  (optional, string) Selected list of populations for the analysis. e.g.
-  `pop.select = c("QUE", "ONT")` to select `QUE` and `ONT` population
-  samples (out of 20 pops). If `pop.labels` argument was used to rename
-  the strata column, use the new names with `pop.select`. Default:
-  `pop.select = NULL`.
+  Optional populations to retain explicitly.
 
 - filename:
 
-  (optional) The file name prefix for the pcadapt file written to the
-  working directory. With default: `filename = NULL`, the date and time
-  is appended to `radiator_pcadapt_`. Default: `filename = NULL`.
+  Optional output basename; use path.folder for the directory.
 
-- parallel.core:
+- strata:
 
-  Default: `parallel.core = parallel::detectCores() - 1`.
+  Metadata table or TSV with INDIVIDUALS and STRATA, used for population
+  selection and the sample dictionary. Populations are not required by
+  pcadapt itself.
+
+- path.folder:
+
+  Output directory.
+
+- chunk.size:
+
+  Number of samples per GDS read block.
+
+- overwrite:
+
+  Allow replacement of existing output files.
+
+- verbose:
+
+  Display progress messages.
 
 ## Value
 
-A pcadapt file is written in the working directory a genotype matrix
-object is also generated in the global environment.
+A list containing `files` (genotype text, sample, locus and allele
+dictionary paths, in that order), `genotype.matrix` (loci by samples,
+missing = 9), `pop.string` (assignments when available, otherwise NULL),
+`samples`, and `loci`.
 
 ## Details
 
-**Use a filtered dataset**:
+- Requires diploid, biallelic hard genotype calls. Multiallelic and
+  symbolic allele definitions and partial diploid calls are rejected.
+  GL/PL, phase and allele depth are not represented in this analysis
+  format.
 
-1.  **Control linkage disequilibrium**: Reducing linkage before running
-    genome scan is essential. At least start by removing SNPs on the
-    same RADseq locus (short linkage disequilibrium).
+- After population selection, every locus must have called genotypes and
+  both alleles observed; every sample must have at least one called
+  locus. Failures stop the export. No implicit filtering or imputation
+  is performed.
 
-2.  **Control minor alleles**: Too much Minor Alleles is just noise in
-    the data. Filter using Count, Frequency or Depth.
+- Complete missing calls become 9 in the text file. Matrix input to
+  pcadapt instead requires NA; do not pass the returned matrix
+  unchanged.
 
-3.  **Only use markers that are in common between strata**
+- Active GDS selections are respected and restored, including on errors.
+  Samples and loci in the dictionaries follow the exported matrix order.
 
-4.  **Only use polymorphic markers**
+- This writer uses the supported text-to-BED import route, not pcadapt's
+  deprecated VCF/PED converters. For large datasets, direct BED export
+  with
+  [`write_plink`](https://thierrygosselin.github.io/genometranslator/reference/write_plink.md)
+  is another route. This writer assembles matrices in RAM; chunk.size
+  limits temporary reads, not total memory use.
 
-**Use complementary genome scans**: No single genome-scan method is
-robust to every demographic history, sampling design, or genetic
-architecture. Compare pcadapt with methods based on different
-assumptions when possible. For example,
-[radr::run_bayescan()](https://thierrygosselin.github.io/radr/reference/run_bayescan.html)
-implements a population-based FST outlier scan, whereas pcadapt models
-individual genotypes through principal components without requiring
-predefined populations. Environmental-association and haplotype-aware
-approaches can add complementary evidence when the study design supports
-them.
+Keep the object returned by read.pcadapt: its generated BED stores
+dimensions in that object and does not require companion BIM/FAM files
+for this route. Use a fresh basename for each changed dataset: pcadapt
+can reuse an existing text-file-plus-.bed output without rebuilding it.
+Overwriting the text alone does not refresh that derived BED file.
 
-Published method comparisons must be interpreted within their evaluation
-scenarios. The BayeScan false-discovery and admixture results reported
-by Luu et al. (2017), for example, were obtained from simulations and
-are not a universal ranking of the methods. Whole-genome analyses by
-Meisner et al. (2021) also showed that pcadapt statistics can be
-inflated under discrete population structure and when principal
-components reflect sequencing or genotype-calling artefacts. Inspect the
-PCA, QQ plots, genomic inflation, sample provenance, and technical
-covariates before interpreting candidates.
-
-Agreement among methods can increase confidence, but a strict
-intersection is not automatically the best candidate set because the
-methods detect different signals and have different failure modes.
-Report method-specific results, examine sensitivity to filtering,
-linkage, the number of principal components, missingness, and sampling,
-and validate important candidates using independent data or
-study-specific simulations.
-
-**Candidate inversions and structural regions:** A large
-inversion-associated or low-recombination haploblock can dominate a
-principal component and consequently dominate a pcadapt scan. Compare
-the complete genome, a collinear sensitivity dataset excluding candidate
-regions, and an inversion-specific analysis. A local PCA signal may also
-reflect a centromere, assembly or mapping problem, introgression,
-population-specific missingness, or another structural variant. Because
-genometranslator does not depend on radr, candidate screening and
-genomic context are documented at [radr's inversion
-vignette](https://thierrygosselin.github.io/radr/articles/detecting_inversions.html).
-
-## Data filtering
-
-This writer does not silently filter markers or individuals. It may
-validate requirements imposed by the destination format and stop with an
-informative error when the input is unsuitable. It is the user's
-responsibility to filter and quality-control the data appropriately for
-the intended analysis before generating the output. Use
-[radr](https://thierrygosselin.github.io/radr/) or another suitable
-workflow when filtering is required.
-
-## Dependencies
-
-Required package dependencies are declared in `DESCRIPTION` and are
-installed with genometranslator. Any additional dependency needed only
-for this format or option is identified in this help page. Use
-[`genometranslator_dependencies()`](https://thierrygosselin.github.io/genometranslator/reference/genometranslator_dependencies.md)
-to inspect the availability of core packages, optional packages, and
-external executables.
+Choose K from PCA diagnostics and biological context. Check associations
+of PCs with missingness, batch, relatedness and large linked regions.
+pcadapt detects unusual associations with PCs; these are candidates for
+selection, not proof of adaptation. Examine LD and sensitivity to K and
+min.maf. Internal LD clumping uses marker-index windows, not physical
+distances. The supplied pcadapt 4.4.1 source has a scaling defect in the
+optional componentwise test with multiple PCs; the examples use the
+default Mahalanobis test, which uses a separate calculation.
 
 ## References
 
@@ -141,27 +114,51 @@ perform genome scans for selection based on principal component
 analysis. Molecular Ecology Resources, 17(1), 67-77.
 [doi:10.1111/1755-0998.12592](https://doi.org/10.1111/1755-0998.12592)
 
-Duforet-Frebourg, N., Luu, K., Laval, G., Bazin, E., & Blum, M. G.
-(2015). Detecting genomic signatures of natural selection with principal
-component analysis: application to the 1000 Genomes data. Molecular
-biology and evolution, msv334.
+Prive F, Luu K, Vilhjalmsson BJ, Blum MGB (2020). Performing Highly
+Efficient Genome Scans for Local Adaptation with R Package pcadapt
+Version 4. Molecular Biology and Evolution 37:2153-2154.
+[doi:10.1093/molbev/msaa053](https://doi.org/10.1093/molbev/msaa053)
+
+Duforet-Frebourg N, Luu K, Laval G, Bazin E, Blum MGB (2016). Detecting
+Genomic Signatures of Natural Selection with Principal Component
+Analysis: Application to the 1000 Genomes Data. Molecular Biology and
+Evolution 33:1082-1093.
 [doi:10.1093/molbev/msv334](https://doi.org/10.1093/molbev/msv334)
 
-de Villemereuil, P., Frichot, E., Bazin, E., Francois, O., & Gaggiotti,
-O. E. (2014). Genome scan methods against more complex models: when and
-how much should we trust them? Molecular Ecology, 23, 2006-2019.
-[doi:10.1111/mec.12705](https://doi.org/10.1111/mec.12705)
+## See also
 
-Lotterhos, K. E., & Whitlock, M. C. (2014). Evaluation of demographic
-history and neutral parameterization on the performance of FST outlier
-tests. Molecular Ecology, 23, 2178-2192.
-[doi:10.1111/mec.12725](https://doi.org/10.1111/mec.12725)
-
-Meisner, J., Albrechtsen, A., & Hanghoj, K. (2021). Detecting selection
-in low-coverage high-throughput sequencing data using principal
-component analysis. BMC Bioinformatics, 22, 470.
-[doi:10.1186/s12859-021-04375-2](https://doi.org/10.1186/s12859-021-04375-2)
+[pcadapt input
+documentation](https://bcm-uga.github.io/pcadapt/reference/read.pcadapt.html),
+[`write_plink`](https://thierrygosselin.github.io/genometranslator/reference/write_plink.md)
 
 ## Author
 
 Thierry Gosselin <thierrygosselin@icloud.com>
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+exported <- genometranslator::write_pcadapt(
+  "study.gds", filename = "study", path.folder = "pcadapt_input")
+input <- pcadapt::read.pcadapt(exported$files[1], type = "pcadapt",
+  type.out = "bed")
+# Inspect the scree plot; choose K for the study, not automatically as 2.
+exploratory <- pcadapt::pcadapt(input, K = 5, pca.only = TRUE)
+plot(exploratory$singular.values, type = "b", xlab = "PC",
+  ylab = "Relative singular value")
+scan <- pcadapt::pcadapt(input, K = 2, method = "mahalanobis", min.maf = 0.05)
+results <- exported$loci
+results$pvalue <- scan$pvalues
+tested <- is.finite(results$pvalue)
+results$BH_FDR <- NA_real_
+results$BH_FDR[tested] <- stats::p.adjust(results$pvalue[tested], method = "BH")
+candidates <- results[tested & !is.na(results$BH_FDR) &
+  results$BH_FDR <= 0.05, ]
+
+# Optional population subset; polymorphism is checked again after selection.
+subset <- genometranslator::write_pcadapt("study.gds",
+  strata = "samples.tsv", pop.select = c("North", "South"),
+  filename = "north_south", path.folder = "pcadapt_input")
+} # }
+```

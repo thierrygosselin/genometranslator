@@ -1,4 +1,4 @@
-# Write a betadiv file from a tidy data frame
+# Write a betadiv file
 
 Write a betadiv file from a tidy data frame. Used internally in
 [genometranslator](https://github.com/thierrygosselin/genometranslator)

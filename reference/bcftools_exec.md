@@ -1,8 +1,7 @@
 # Run a bcftools command and log stderr
 
 Internal helper around
-[`sys::exec_internal()`](https://jeroen.r-universe.dev/sys/reference/exec.html)
-that:
+[`sys::exec_internal()`](https://rdrr.io/pkg/sys/man/exec.html) that:
 
 - runs `bcftools.path` with the supplied `args`,
 

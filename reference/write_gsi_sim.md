@@ -1,10 +1,8 @@
-# Write a gsi_sim file from a data frame (wide or long/tidy).
+# Write gsi_sim
 
-Write a gsi_sim file from a data frame (wide or long/tidy). Used
-internally in [assigner](https://github.com/thierrygosselin/assigner)
-and
-[genometranslator](https://github.com/thierrygosselin/genometranslator)
-and might be of interest for users.
+Export active diploid GDS genotypes in the gsi_sim text format.
+Genotypes are read in sample blocks; no full tidy genotype table is
+created.
 
 ## Usage
 
@@ -14,7 +12,12 @@ write_gsi_sim(
   pop.levels = NULL,
   pop.labels = NULL,
   strata = NULL,
-  filename = "gsi_sim.unname.txt"
+  filename = "gsi_sim",
+  group.column = "STRATA",
+  path.folder = getwd(),
+  chunk.size = 32L,
+  overwrite = FALSE,
+  verbose = TRUE
 )
 ```
 
@@ -22,84 +25,87 @@ write_gsi_sim(
 
 - data:
 
-  A tidy genomic data set in the working directory tidy formats. *How to
-  get a tidy data frame ?* Look for genometranslator
-  [`tidy_genome`](https://thierrygosselin.github.io/genometranslator/reference/tidy_genome.md).
+  An open SeqArray GDS object or a GDS filename.
 
 - pop.levels:
 
-  (option, string) This refers to the levels in a factor. In this case,
-  the id of the pop. Use this argument to have the pop ordered your way
-  instead of the default alphabetical or numerical order. e.g.
-  `pop.levels = c("QUE", "ONT", "ALB")` instead of the default
-  `pop.levels = c("ALB", "ONT", "QUE")`. Default: `pop.levels = NULL`.
-  If you find this too complicated, there is also the `strata` argument
-  that can do the same thing, see below.
+  Character vector listing every population once, in export order. NULL
+  uses first appearance in the active sample order.
 
 - pop.labels:
 
-  (optional, string) Use this argument to rename/relabel your pop or
-  combine your pop. e.g. To combine `"QUE"` and `"ONT"` into a new pop
-  called `"NEW"`: (1) First, define the levels for your pop with
-  `pop.levels` argument: `pop.levels = c("QUE", "ONT", "ALB")`. (2)
-  then, use `pop.labels` argument:
-  `pop.levels = c("NEW", "NEW", "ALB")`.#' To rename `"QUE"` to `"TAS"`:
-  `pop.labels = c("TAS", "ONT", "ALB")`. Default: `pop.labels = NULL`.
-  If you find this too complicated, there is also the `strata` argument
-  that can do the same thing, see below.
+  Optional non-empty labels corresponding to pop.levels. Repeated labels
+  explicitly merge populations.
 
 - strata:
 
-  (optional) A tab delimited file with 2 columns with header:
-  `INDIVIDUALS` and `STRATA`. Default: `strata = NULL`. Use this
-  argument to rename or change the populations id with the new `STRATA`
-  column. The `STRATA` column can be any hierarchical grouping.
+  Optional sample metadata table or TSV containing INDIVIDUALS and the
+  grouping column. NULL uses the GDS metadata.
 
 - filename:
 
-  The name of the file written to the working directory. Default:
-  `filename = "gsi_sim.unname.txt"`.
+  Output basename (optionally ending in .txt).
+
+- group.column:
+
+  Population column in metadata. Default: STRATA.
+
+- path.folder:
+
+  Output directory.
+
+- chunk.size:
+
+  Maximum individuals read per genotype block.
+
+- overwrite:
+
+  Allow replacement of existing output files.
+
+- verbose:
+
+  Display progress messages.
 
 ## Value
 
-A gsi_sim input file is saved to the working directory.
+Invisibly, a list containing files and sample, population, locus and
+allele mapping tables.
 
-## Data filtering
+## Details
 
-This writer does not silently filter markers or individuals. It may
-validate requirements imposed by the destination format and stop with an
-informative error when the input is unsuitable. It is the user's
-responsibility to filter and quality-control the data appropriately for
-the intended analysis before generating the output. Use
-[radr](https://thierrygosselin.github.io/radr/) or another suitable
-workflow when filtering is required.
-
-## Dependencies
-
-Required package dependencies are declared in `DESCRIPTION` and are
-installed with genometranslator. Any additional dependency needed only
-for this format or option is identified in this help page. Use
-[`genometranslator_dependencies()`](https://thierrygosselin.github.io/genometranslator/reference/genometranslator_dependencies.md)
-to inspect the availability of core packages, optional packages, and
-external executables.
+Only diploid GDS input is accepted. Active selections and metadata
+whitelists are respected and restored, including after errors. No
+additional biological filtering is performed. Multiallelic loci are
+supported. Alleles are numbered from one within each GDS locus; zero
+denotes missing. Partially missing calls are rejected, not silently
+imputed. Safe S/P/L identifiers are used with companion mapping TSV
+files. Export baseline and mixture samples separately, using the same
+marker selection and allele dictionaries. The writer does not run
+gsi_sim. Phase, coverage and genotype likelihoods are not represented by
+this format.
 
 ## References
 
-Anderson, Eric C., Robin S. Waples, and Steven T. Kalinowski. (2008) An
-improved method for predicting the accuracy of genetic stock
-identification. Canadian Journal of Fisheries and Aquatic Sciences 65,
-7:1475-1486.
-
-Anderson, E. C. (2010) Assessing the power of informative subsets of
-loci for population assignment: standard methods are upwardly biased.
-Molecular ecology resources 10, 4:701-710.
+Anderson EC, Waples RS, Kalinowski ST (2008). An improved method for
+predicting the accuracy of genetic stock identification. Canadian
+Journal of Fisheries and Aquatic Sciences 65:1475-1486. Anderson EC
+(2010). Assessing the power of informative subsets of loci for
+population assignment: standard methods are upwardly biased. Molecular
+Ecology Resources 10:701-710.
 
 ## See also
 
-[gsi_sim](https://github.com/eriqande/gsi_sim) and
-[rubias](https://github.com/eriqande/rubias): genetic stock
-identification (GSI) in the tidyverse.
+[Official gsi_sim documentation](https://github.com/eriqande/gsi_sim),
+[`write_rubias()`](https://thierrygosselin.github.io/genometranslator/reference/write_rubias.md)
 
 ## Author
 
 Thierry Gosselin <thierrygosselin@icloud.com>
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+write_gsi_sim("study.gds", strata = "samples.tsv", filename = "baseline")
+} # }
+```

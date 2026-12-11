@@ -1,10 +1,9 @@
-# Read a genind object to a GDS or tidy dataframe
+# Read a genind object
 
-Read a genind object or file from
-[adegenet](https://github.com/thibautjombart/adegenet) to a tidy
-dataframe. Used internally in
-[genometranslator](https://github.com/thierrygosselin/genometranslator)
-and might be of interest for users.
+Import an adegenet `genind` object, standardize its sample and locus
+information, and optionally produce tidy genomic data or a GDS
+representation. Diploid biallelic and multiallelic objects are
+supported; GDS generation is currently limited to biallelic data.
 
 ## Usage
 
@@ -25,19 +24,26 @@ read_genind(data, tidy = TRUE, gds = TRUE, write = FALSE, verbose = FALSE)
 
 - gds:
 
-  (optional, logical) To write a radiator gds object. Currently, for
-  biallelic datasets only. Default: `gds = TRUE`.
+  Logical. Generate a genometranslator GDS representation. Currently,
+  for biallelic datasets only. Default: `gds = TRUE`.
 
 - write:
 
-  (optional, logical) To write in the working directory the tidy data.
-  The file is written with `radiator_genind_DATE@TIME.rad`. Default:
+  Logical. Save the tidy table as a uniquely named RDS file. Default:
   `write = FALSE`.
 
 - verbose:
 
   Logical indicating whether progress messages are emitted. Default:
   `verbose = FALSE`.
+
+## Value
+
+With `tidy = TRUE`, a tidy tibble. With `tidy = FALSE, gds = TRUE`, the
+generated GDS result. With both options false, the original `genind`
+object. tidy=TRUE takes precedence and does not create a GDS as a side
+effect. Requesting GDS for multiallelic input is an explicit error; the
+tidy representation supports multiallelic loci.
 
 ## Note
 
@@ -49,8 +55,10 @@ position, read depth, allele depth, etc.
 interesting container and is memory efficient, see
 [`read_genlight`](https://thierrygosselin.github.io/genometranslator/reference/read_genlight.md).
 
-By default allele names will be kept for the tidy dataset, if the
-alleles is numeric and length \< 3.
+Alleles are assigned stable codes in the object's allele order. The
+allele_dictionary attribute retains the original allele labels. Locus
+names, including periods, are preserved rather than parsed as allele
+separators.
 
 In the unlikely event that the genind object as no
 stratification/population, *pop* will be added to the strata column.
@@ -65,6 +73,13 @@ to inspect core packages, optional packages, and external executables.
 Reading and writing `genind` objects requires the optional CRAN package
 [adegenet](https://cran.r-project.org/package=adegenet).
 
+Required package dependencies are declared in `DESCRIPTION` and are
+installed with genometranslator. Any additional dependency needed only
+for this format or option is identified in this help page. Use
+[`genometranslator_dependencies()`](https://thierrygosselin.github.io/genometranslator/reference/genometranslator_dependencies.md)
+to inspect the availability of core packages, optional packages, and
+external executables.
+
 ## References
 
 Jombart T (2008) adegenet: a R package for the multivariate analysis of
@@ -76,3 +91,14 @@ genome-wide SNP data. Bioinformatics, 27, 3070-3071.
 ## Author
 
 Thierry Gosselin <thierrygosselin@icloud.com>
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+if (requireNamespace("adegenet", quietly = TRUE)) {
+  data("nancycats", package = "adegenet")
+  cats <- genometranslator::read_genind(nancycats, gds = FALSE)
+}
+} # }
+```

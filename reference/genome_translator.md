@@ -34,7 +34,8 @@ genome_translator(
 
 - output:
 
-  Character vector naming one or more output formats.
+  Character vector naming one or more output formats, such as
+  `"genepop"`, `"vcf"`, `"zarr"`, or a PLINK format.
 
 - filename:
 
@@ -70,6 +71,13 @@ genome_translator(
   strata = "strata.tsv",
   output = "genepop",
   filename = "genomes.gen"
+)
+
+genome_translator(
+  data = "individuals.vcf.gz",
+  strata = "strata.tsv",
+  output = "zarr",
+  filename = "individuals.vcz"
 )
 } # }
 ```

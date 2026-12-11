@@ -39,9 +39,8 @@ change_pop_names(data, pop.levels = NULL, pop.labels = NULL)
 
 [`read_strata`](https://thierrygosselin.github.io/genometranslator/reference/read_strata.md),
 [`summary_strata`](https://thierrygosselin.github.io/genometranslator/reference/summary_strata.md),
-[`individuals2strata`](https://thierrygosselin.github.io/genometranslator/reference/individuals2strata.md),
-[`join_strata`](https://thierrygosselin.github.io/genometranslator/reference/join_strata.md),
-[`generate_strata`](https://thierrygosselin.github.io/genometranslator/reference/generate_strata.md)
+
+[`update_gds_strata`](https://thierrygosselin.github.io/genometranslator/reference/update_gds_strata.md)
 
 ## Author
 

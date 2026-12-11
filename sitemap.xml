@@ -1,7 +1,9 @@
 <urlset xmlns = 'http://www.sitemaps.org/schemas/sitemap/0.9'>
 <url><loc>https://thierrygosselin.github.io/genometranslator/404.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/LICENSE.html</loc></url>
+<url><loc>https://thierrygosselin.github.io/genometranslator/articles/converter_comparison.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/articles/index.html</loc></url>
+<url><loc>https://thierrygosselin.github.io/genometranslator/articles/unsupported_formats.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/articles/using_genometranslator.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/authors.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/index.html</loc></url>
@@ -60,11 +62,11 @@
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/gt_recoding.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/id_qc_helper.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/import_dart_geno.html</loc></url>
+<url><loc>https://thierrygosselin.github.io/genometranslator/reference/import_filter_history.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/index.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/indexing_vcf.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/individual_het.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/individuals2strata.html</loc></url>
-<url><loc>https://thierrygosselin.github.io/genometranslator/reference/join_strata.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/list_filters.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/markers_fis.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/markers_het.html</loc></url>
@@ -81,11 +83,11 @@
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/read_plink.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/read_strata.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/read_vcf.html</loc></url>
+<url><loc>https://thierrygosselin.github.io/genometranslator/reference/read_vcz.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/read_whitelist.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/reset_filters.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/separate_gt.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/separate_markers.html</loc></url>
-<url><loc>https://thierrygosselin.github.io/genometranslator/reference/split_genotypes.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/strata_haplo.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/summary_gds.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/summary_strata.html</loc></url>
@@ -96,9 +98,9 @@
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/tidy_dart_metadata.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/tidy_genome.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/tidy_plink.html</loc></url>
-<url><loc>https://thierrygosselin.github.io/genometranslator/reference/tidy_vcf.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/update_bl_individuals.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/update_bl_markers.html</loc></url>
+<url><loc>https://thierrygosselin.github.io/genometranslator/reference/update_gds_strata.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/update_genome_gds.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/upgrade_genome_gds.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/vcf_strata.html</loc></url>
@@ -107,11 +109,9 @@
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_betadiv.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_colony.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_dadi.html</loc></url>
-<url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_faststructure.html</loc></url>
-<url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_fineradstructure.html</loc></url>
+<url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_fastsimcoal.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_gds.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_genepop.html</loc></url>
-<url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_genepopedit.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_genind.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_genlight.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_genome.html</loc></url>
@@ -120,15 +120,17 @@
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_hapmap.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_hierfstat.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_hzar.html</loc></url>
+<url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_kinference.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_ldna.html</loc></url>
-<url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_maverick.html</loc></url>
+<url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_lepmap3.html</loc></url>
+<url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_outflank.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_pcadapt.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_plink.html</loc></url>
-<url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_related.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_rubias.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_snprelate.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_stockr.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_structure.html</loc></url>
 <url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_vcf.html</loc></url>
+<url><loc>https://thierrygosselin.github.io/genometranslator/reference/write_zarr.html</loc></url>
 </urlset>
 

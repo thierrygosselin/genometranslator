@@ -1,4 +1,4 @@
-# read_blacklist_id
+# Read an individual blacklist
 
 Read a file or object with blacklisted individuals. Used internally in
 [genometranslator](https://github.com/thierrygosselin/genometranslator)

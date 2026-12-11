@@ -1,16 +1,9 @@
-# Read an FSTAT file into a tidy or wide data frame
+# Read an FSTAT file
 
-Used internally in
-[genometranslator](https://github.com/thierrygosselin/genometranslator)
-and might be of interest for users. The function `read_fstat` reads a
-file in the [fstat](http://www2.unil.ch/popgen/softwares/fstat.htm) file
-(Goudet, 1995) into a wide or long/tidy data frame
-
-To manipulate and prune the dataset prior to tidying, use the functions
-[`tidy_genome`](https://thierrygosselin.github.io/genometranslator/reference/tidy_genome.md)
-and
-[`genome_translator`](https://thierrygosselin.github.io/genometranslator/reference/genome_translator.md),
-that uses blacklist and whitelist along several other filtering options.
+Import and validate diploid data in the FSTAT text format (Goudet,
+1995). The header, locus count, unique locus names, and genotype-row
+widths are checked before genotypes are standardized and returned in
+long or wide form.
 
 ## Usage
 
@@ -22,15 +15,15 @@ read_fstat(data, strata = NULL, tidy = TRUE, filename = NULL, verbose = FALSE)
 
 - data:
 
-  A [fstat](http://www2.unil.ch/popgen/softwares/fstat.htm) filename
-  with extension `.dat`.
+  Path to an FSTAT file, commonly with extension `.dat`, or a one-column
+  data frame containing its lines.
 
 - strata:
 
   (optional) A tab delimited file with 2 columns. Header: `INDIVIDUALS`
-  and `STRATA`. The `STRATA` column can be any hierarchical grouping. To
-  create a strata file see
-  [`individuals2strata`](https://thierrygosselin.github.io/genometranslator/reference/individuals2strata.md).
+  and `STRATA`. The `STRATA` column can be any hierarchical grouping.
+  Supply a sample metadata table as described in
+  [`read_strata()`](https://thierrygosselin.github.io/genometranslator/reference/read_strata.md).
   Default: `strata = NULL`.
 
 - tidy:
@@ -54,9 +47,17 @@ read_fstat(data, strata = NULL, tidy = TRUE, filename = NULL, verbose = FALSE)
 
 ## Value
 
-The output in your global environment is a wide or long/tidy data frame.
-If `filename` is provided, the wide or long/tidy data frame is also
-written to the working directory.
+A tibble in long form with `STRATA`, `INDIVIDUALS`, `MARKERS`, and
+six-digit `GENOTYPE`, or wide form when `tidy = FALSE`. If `filename` is
+supplied, the same table is also written as a tab-separated file.
+
+## Field handling
+
+Population codes become `STRATA`; deterministic identifiers of the form
+`IND-1`, `IND-2`, ... become `INDIVIDUALS`; locus names become
+`MARKERS`; and each allele is padded to three digits. Supplied strata
+metadata replaces the embedded population code and must contain every
+generated individual identifier.
 
 ## Dependencies
 
@@ -70,7 +71,7 @@ external executables.
 ## References
 
 Goudet J. (1995). FSTAT (Version 1.2): A computer program to calculate
-F-statistics. Journal of Heredity 86:485-486
+F-statistics. Journal of Heredity, 86, 485-486.
 
 ## See also
 
@@ -85,7 +86,7 @@ Thierry Gosselin <thierrygosselin@icloud.com>
 ``` r
 if (FALSE) { # \dontrun{
 # We will use the fstat dataset provided with adegenet package
-require("hierfstat")
+if (requireNamespace("hierfstat", quietly = TRUE)) {
 
 # The simplest form of the function:
 fstat.file <- genometranslator::read_fstat(
@@ -103,5 +104,6 @@ nancycats.wide <- genometranslator::read_fstat(
     ),
 tidy = FALSE
 )
+}
 } # }
 ```

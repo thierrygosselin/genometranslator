@@ -1,83 +1,112 @@
-# Write a vcf file from a tidy data frame
+# Write VCF or BCF
 
-Write a vcf file (file format version 4.3, see details below) from a
-tidy data frame. Used internally in
-[genometranslator](https://github.com/thierrygosselin/genometranslator)
-and might be of interest for users. This writer translates the supplied
-calls; it does not apply VCF quality filters. Resolve marker, sample,
-genotype-quality, and missingness filtering before export according to
-the downstream use of the VCF.
+Export selected GDS genotypes as VCF text, BGZF-compressed VCF, or
+binary BCF. The filename extension selects the encoding. Legacy tidy
+genotype tables remain supported through the existing GT-only
+translator.
 
 ## Usage
 
 ``` r
-write_vcf(data, strata = FALSE, filename = NULL, source = NULL, empty = FALSE)
+write_vcf(
+  data,
+  strata = FALSE,
+  filename = NULL,
+  source = NULL,
+  empty = FALSE,
+  index = NULL,
+  overwrite = FALSE,
+  bcftools.path = "bcftools",
+  verbose = TRUE
+)
 ```
 
 ## Arguments
 
 - data:
 
-  A tidy data frame object in the global environment or a tidy data
-  frame in wide or long format in the working directory. *How to get a
-  tidy data frame ?* Look into genometranslator
-  [`tidy_genome`](https://thierrygosselin.github.io/genometranslator/reference/tidy_genome.md).
+  An open SeqVarGDSClass, GDS filepath, or legacy tidy genotype table.
 
 - strata:
 
-  (optional, logical) Should the strata information be included in the
-  FORMAT field (along the GT info for each samples ?). To make the VCF
-  population-ready use `strata = TRUE`. The strata information must be
-  included in the `STRATA` column of the tidy dataset. Default:
-  `strata = FALSE`. Experimental.
+  Legacy tidy-table option to include population information. Not
+  supported for GDS input; population metadata are not VCF genotype
+  fields.
 
 - filename:
 
-  (optional) The file name prefix for the vcf file written to the
-  working directory. With default: `filename = NULL`, the date and time
-  is appended to `radiator_vcf_file_`. Default: `filename = NULL`.
+  Output path ending in `.vcf`, `.vcf.gz`, or `.bcf`. A basename without
+  an extension receives `.vcf`. Default is timestamped.
 
 - source:
 
-  source of vcf Default: `source = NULL`.
+  Legacy tidy-table source label. For GDS, existing annotations are
+  used; leave NULL.
 
 - empty:
 
-  generate an empty vcf. Default: `empty = FALSE`.
+  Write a legacy empty VCF template; default FALSE.
+
+- index:
+
+  NULL (default) creates a CSI index for compressed VCF and BCF. FALSE
+  disables indexing. Plain VCF cannot be indexed.
+
+- overwrite:
+
+  Replace existing output; default FALSE. Existing sidecars must also be
+  handled safely: export refuses to leave an obsolete index.
+
+- bcftools.path:
+
+  Path or command name of bcftools, required for compressed VCF and BCF.
+  These outputs are coordinate-sorted before indexing.
+
+- verbose:
+
+  Print progress messages.
+
+## Value
+
+Invisibly, a named character vector with the output file and, when
+requested, its CSI index.
 
 ## Details
 
-**VCF file format version:**
+GDS export uses SeqArray::seqGDS2VCF and preserves available VCF
+INFO/FORMAT annotations, genotype allele indices and missing calls,
+including invariant and multiallelic records. Active selections and
+metadata whitelists are respected and restored. No genotype filtering or
+imputation is performed. Annotations not retained on import cannot be
+recovered. Original site-level INFO summaries (such as AF, AC, AN, NS or
+DP) are not recalculated after sample selection; recalculate these with
+downstream tools before interpreting them. Package-specific GDS metadata
+are not automatically VCF header annotations.
 
-If you need a different file format version than the current one, just
-change the version inside the newly created VCF, that should do the
-trick. [For more information on Variant Call Format
-specifications](https://vcftools.github.io/specs.html).
-
-## Data filtering
-
-This writer does not silently filter markers or individuals. It may
-validate requirements imposed by the destination format and stop with an
-informative error when the input is unsuitable. It is the user's
-responsibility to filter and quality-control the data appropriately for
-the intended analysis before generating the output. Use
-[radr](https://thierrygosselin.github.io/radr/) or another suitable
-workflow when filtering is required.
-
-## Dependencies
-
-Required package dependencies are declared in `DESCRIPTION` and are
-installed with genometranslator. Any additional dependency needed only
-for this format or option is identified in this help page. Use
-[`genometranslator_dependencies()`](https://thierrygosselin.github.io/genometranslator/reference/genometranslator_dependencies.md)
-to inspect the availability of core packages, optional packages, and
-external executables.
+BCF is a binary encoding, not a different genotype model or blocked
+gVCF. Temporary output is created before publication; a failed
+conversion does not replace the destination. Plain VCF preserves GDS
+record order; compressed outputs are sorted with bcftools. The legacy
+tidy path only exports fields constructed by the old translator, not GDS
+depth or likelihood information.
 
 ## References
 
-Danecek P, Auton A, Abecasis G et al. (2011) The variant call format and
-VCFtools. Bioinformatics, 27, 2156-2158.
+Danecek P, Auton A, Abecasis G et al. (2011). The variant call format
+and VCFtools. Bioinformatics 27:2156-2158.
+<https://samtools.github.io/hts-specs/VCFv4.3.pdf>
+<https://samtools.github.io/bcftools/bcftools>
 
 ## Author
 
 Thierry Gosselin <thierrygosselin@icloud.com>
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+write_vcf(genome, filename = "study.vcf")
+write_vcf(genome, filename = "study.vcf.gz")
+write_vcf(genome, filename = "study.bcf")
+} # }
+```
