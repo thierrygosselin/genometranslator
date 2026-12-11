@@ -303,6 +303,30 @@ underscore. When the downstream workflow needs the source phase, read counts,
 likelihoods, or annotations, retain the original VCF and use an export path
 that carries those fields. [PLINK VCF recode documentation](https://www.cog-genomics.org/plink/1.9/data#recode)
 
+### MAC filtering after VCF or DArT import
+
+In dartR.base 1.3.0, the global filter `gl.filter.maf(threshold = 3,
+by.pop = FALSE)` turns the count-style threshold into a frequency. With
+100 diploid samples, that cutoff is $3/(2 \times 100) = 1.5\%$. It then
+compares the minor allele frequency (MAF) among the genotype calls at each
+SNP to that fixed cutoff. Identical samples and genotype calls give the
+same decision after importing a VCF, a one-row DArT SNP report, or a two-row
+DArT SNP report. [dartR filter source](https://github.com/cran/dartR.base/blob/1.3.0/R/gl.filter.maf.r#L115-L209)
+
+| Called samples out of 100 | REF copies | ALT copies | Observed MAC | MAF among calls | dartR `threshold = 3` | Observed MAC cutoff of 3 |
+|--:|--:|--:|--:|--:|:--|:--|
+| 100 | 197 | 3 | 3 | 1.500% | Keep | Keep |
+| 100 | 198 | 2 | 2 | 1.000% | Drop | Drop |
+| 67 | 132 | 2 | 2 | 1.493% | Drop | Drop |
+| 66 | 2 | 130 | 2 | 1.515% | **Keep** | **Drop** |
+
+At the last SNP, REF is the minor allele. Two copies among 132 called
+chromosomes exceed the 1.5% frequency cutoff. An observed minor allele
+count (MAC) cutoff of 3 drops that SNP. `radr::filter_mac_vcf()` counts
+allele copies from sample `GT` in the VCF. After sample removal or genotype
+masking, `radr::filter_ma(ma.stats = "mac")` recalculates the count on the
+active GDS panel. [Detailed MAC comparison in the radr vignette](https://thierrygosselin.github.io/radr/articles/dartr-genometranslator-radr-comparison.html#count-thresholds-when-call-rates-vary)
+
 ## dartR.popgen: OutFLANK wrapper
 
 The September review used dartR.popgen 1.2.2. In CRAN **1.3.0** (18 November
